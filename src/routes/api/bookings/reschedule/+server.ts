@@ -8,6 +8,7 @@ import type { RequestHandler } from './$types';
 import { createCalendarEvent, cancelCalendarEvent, getValidAccessToken } from '$lib/server/google-calendar';
 import { sendRescheduleEmail, sendAdminRescheduleNotification, getEmailTemplates, isEmailEnabled } from '$lib/server/email';
 import { loadBusyTimes, parseUserSettings } from '$lib/server/busy';
+import { getDb } from '$lib/server/db';
 import { generateSlots, loadRulesByDay, resolveEventLimits } from '$lib/server/slots';
 
 export const POST: RequestHandler = async ({ request, platform }) => {
@@ -30,51 +31,52 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 			throw error(400, 'Missing required fields');
 		}
 
-		const db = env.DB;
+		const db = getDb(env);
+		if (!db) {
+			throw error(500, 'Database not available');
+		}
 
 		// Get the original booking with all details
-		const originalBooking = await db
-			.prepare(
-				`SELECT b.id, b.user_id, b.event_type_id, b.start_time, b.end_time,
-				b.attendee_name, b.attendee_email, b.attendee_notes, b.google_event_id,
-				e.name as event_name, e.slug as event_slug, e.description as event_description,
-				e.duration_minutes as duration, e.availability_calendars, e.google_calendar_ids, e.buffer_minutes,
-				e.min_notice_minutes, e.max_advance_days,
-				u.id as host_user_id, u.name as host_name, u.email as host_email,
-				u.contact_email, u.settings, u.brand_color, u.timezone as host_timezone
-				FROM bookings b
-				JOIN event_types e ON b.event_type_id = e.id
-				JOIN users u ON b.user_id = u.id
-				WHERE b.id = ? AND b.status IN ('confirmed', 'rescheduled')`
-			)
-			.bind(bookingId)
-			.first<{
-				id: string;
-				user_id: string;
-				event_type_id: string;
-				start_time: string;
-				end_time: string;
-				attendee_name: string;
-				attendee_email: string;
-				attendee_notes: string | null;
-				google_event_id: string | null;
-				event_name: string;
-				event_slug: string;
-				event_description: string | null;
-				duration: number;
-				availability_calendars: string | null;
-				google_calendar_ids: string | null;
-				buffer_minutes: number | null;
-				min_notice_minutes: number | null;
-				max_advance_days: number | null;
-				host_user_id: string;
-				host_name: string;
-				host_email: string;
-				contact_email: string | null;
-				settings: string | null;
-				brand_color: string | null;
-				host_timezone: string | null;
-			}>();
+		const originalBooking = await db.queryOne<{
+			id: string;
+			user_id: string;
+			event_type_id: string;
+			start_time: string;
+			end_time: string;
+			attendee_name: string;
+			attendee_email: string;
+			attendee_notes: string | null;
+			google_event_id: string | null;
+			event_name: string;
+			event_slug: string;
+			event_description: string | null;
+			duration: number;
+			availability_calendars: string | null;
+			google_calendar_ids: string | null;
+			buffer_minutes: number | null;
+			min_notice_minutes: number | null;
+			max_advance_days: number | null;
+			host_user_id: string;
+			host_name: string;
+			host_email: string;
+			contact_email: string | null;
+			settings: Record<string, unknown> | string | null;
+			brand_color: string | null;
+			host_timezone: string | null;
+		}>(
+			`SELECT b.id, b.user_id, b.event_type_id, b.start_time, b.end_time,
+			b.attendee_name, b.attendee_email, b.attendee_notes, b.google_event_id,
+			e.name as event_name, e.slug as event_slug, e.description as event_description,
+			e.duration_minutes as duration, e.availability_calendars, e.google_calendar_ids, e.buffer_minutes,
+			e.min_notice_minutes, e.max_advance_days,
+			u.id as host_user_id, u.name as host_name, u.email as host_email,
+			u.contact_email, u.settings, u.brand_color, u.timezone as host_timezone
+			FROM bookings b
+			JOIN event_types e ON b.event_type_id = e.id
+			JOIN users u ON b.user_id = u.id
+			WHERE b.id = $1 AND b.status IN ('confirmed', 'rescheduled')`,
+			[bookingId]
+		);
 
 		if (!originalBooking) {
 			throw error(404, 'Booking not found or already cancelled');
@@ -183,36 +185,34 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		}
 
 		// Update the booking with new times (keeping attendee info) and set status to confirmed
-		await db
-			.prepare(
-				`UPDATE bookings SET
-					start_time = ?,
-					end_time = ?,
-					google_event_id = ?,
-					meeting_url = ?,
-					status = 'confirmed'
-				WHERE id = ?`
-			)
-			.bind(
+		await db.execute(
+			`UPDATE bookings SET
+				start_time = $1,
+				end_time = $2,
+				google_event_id = $3,
+				meeting_url = $4,
+				status = 'confirmed'
+			WHERE id = $5`,
+			[
 				newStartDateTime.toISOString(),
 				newEndDateTime.toISOString(),
 				newCalendarEventId,
 				newMeetingUrl,
 				bookingId
-			)
-			.run();
+			]
+		);
 
 		// Mark any pending reschedule proposals for this booking as superseded
-		await db
-			.prepare(`UPDATE reschedule_proposals SET status = 'counter_proposed', responded_at = CURRENT_TIMESTAMP WHERE booking_id = ? AND status = 'pending'`)
-			.bind(bookingId)
-			.run();
+		await db.execute(
+			`UPDATE reschedule_proposals SET status = 'counter_proposed', responded_at = CURRENT_TIMESTAMP WHERE booking_id = $1 AND status = 'pending'`,
+			[bookingId]
+		);
 
 		// Cancel any old scheduled reminder emails and create new ones
-		await db
-			.prepare(`UPDATE scheduled_emails SET status = 'cancelled' WHERE booking_id = ? AND status = 'pending'`)
-			.bind(bookingId)
-			.run();
+		await db.execute(
+			`UPDATE scheduled_emails SET status = 'cancelled' WHERE booking_id = $1 AND status = 'pending'`,
+			[bookingId]
+		);
 
 		// Invalidate availability cache for both old and new dates, keyed by host date like a new booking
 		for (const date of new Set([hostDateFormat.format(oldStartDateTime), hostDate])) {
@@ -224,13 +224,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		if (env.EMAILIT_API_KEY) {
 			try {
 				// Parse user settings for time format
-				let timeFormat: '12h' | '24h' = '12h';
-				try {
-					const settings = originalBooking.settings ? JSON.parse(originalBooking.settings) : {};
-					timeFormat = settings.timeFormat === '24h' ? '24h' : '12h';
-				} catch {
-					// Keep default
-				}
+				const settings = parseUserSettings<{ timeFormat?: string }>(originalBooking.settings);
+				const timeFormat: '12h' | '24h' = settings.timeFormat === '24h' ? '24h' : '12h';
 
 				const replyToEmail = originalBooking.contact_email || originalBooking.host_email;
 				const templates = await getEmailTemplates(db, originalBooking.user_id);
@@ -311,10 +306,10 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 					if (isEmailEnabled(templates, reminderType)) {
 						const scheduledFor = new Date(newStartDateTime.getTime() - reminderOffsets[reminderType]);
 						if (scheduledFor > new Date()) {
-							await db
-								.prepare(`INSERT INTO scheduled_emails (booking_id, template_type, scheduled_for) VALUES (?, ?, ?)`)
-								.bind(bookingId, reminderType, scheduledFor.toISOString())
-								.run();
+							await db.execute(
+								'INSERT INTO scheduled_emails (booking_id, template_type, scheduled_for) VALUES ($1, $2, $3)',
+								[bookingId, reminderType, scheduledFor.toISOString()]
+							);
 						}
 					}
 				}

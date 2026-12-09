@@ -26,6 +26,7 @@ export {
 } from './templates';
 
 import type { BookingEmailData, RescheduleEmailData, EmailTemplate, EmailTemplateType } from './types';
+import type { Database } from '../db';
 import { replaceSubjectVariables } from './formatters';
 import {
 	generateBookingEmail,
@@ -316,26 +317,24 @@ export async function sendAdminRescheduleNotification(
  * Get email templates for a user
  */
 export async function getEmailTemplates(
-	db: D1Database,
+	db: Database,
 	userId: string
 ): Promise<Map<EmailTemplateType, EmailTemplate>> {
-	const templates = await db
-		.prepare(
-			'SELECT template_type, is_enabled, subject, custom_message FROM email_templates WHERE user_id = ?'
-		)
-		.bind(userId)
-		.all<{
-			template_type: EmailTemplateType;
-			is_enabled: number;
-			subject: string | null;
-			custom_message: string | null;
-		}>();
+	const templates = await db.query<{
+		template_type: EmailTemplateType;
+		is_enabled: boolean;
+		subject: string | null;
+		custom_message: string | null;
+	}>(
+		'SELECT template_type, is_enabled, subject, custom_message FROM email_templates WHERE user_id = $1',
+		[userId]
+	);
 
 	const map = new Map<EmailTemplateType, EmailTemplate>();
-	for (const t of templates.results) {
+	for (const t of templates) {
 		map.set(t.template_type, {
 			template_type: t.template_type,
-			is_enabled: t.is_enabled === 1,
+			is_enabled: Boolean(t.is_enabled),
 			subject: t.subject,
 			custom_message: t.custom_message
 		});

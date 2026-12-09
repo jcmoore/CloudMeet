@@ -5,6 +5,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getCurrentUser } from '$lib/server/auth';
+import { getDb } from '$lib/server/db';
 
 export const POST: RequestHandler = async (event) => {
 	const env = event.platform?.env;
@@ -18,11 +19,14 @@ export const POST: RequestHandler = async (event) => {
 	}
 
 	// Remove Outlook refresh token
-	const db = env.DB;
-	await db
-		.prepare('UPDATE users SET outlook_refresh_token = NULL WHERE id = ?')
-		.bind(userId)
-		.run();
+	const db = getDb(env);
+	if (!db) {
+		throw redirect(302, '/dashboard?error=server_error');
+	}
+	await db.execute(
+		'UPDATE users SET outlook_refresh_token = NULL WHERE id = $1',
+		[userId]
+	);
 
 	throw redirect(302, '/dashboard?success=outlook_disconnected');
 };

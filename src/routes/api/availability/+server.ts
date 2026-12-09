@@ -10,6 +10,7 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { loadBusyTimes, parseUserSettings } from '$lib/server/busy';
+import { getDb } from '$lib/server/db';
 import { generateSlots, loadRulesByDay, resolveEventLimits } from '$lib/server/slots';
 
 export const GET: RequestHandler = async ({ url, platform }) => {
@@ -29,7 +30,10 @@ export const GET: RequestHandler = async ({ url, platform }) => {
 	}
 
 	try {
-		const db = env.DB;
+		const db = getDb(env);
+		if (!db) {
+			throw error(500, 'Database not available');
+		}
 
 		// Check cache first to avoid expensive DB/API calls
 		const cacheKey = `availability:${eventSlug}:${date}`;
@@ -39,9 +43,12 @@ export const GET: RequestHandler = async ({ url, platform }) => {
 		}
 
 		// Get the first (and only) user for single-user setup
-		const user = await db
-			.prepare('SELECT id, slug, timezone, settings FROM users LIMIT 1')
-			.first<{ id: string; slug: string; timezone: string | null; settings: string | null }>();
+		const user = await db.queryOne<{
+			id: string;
+			slug: string;
+			timezone: string | null;
+			settings: Record<string, unknown> | string | null;
+		}>('SELECT id, slug, timezone, settings FROM users LIMIT 1');
 
 		if (!user) {
 			throw error(404, 'User not found');
@@ -51,22 +58,20 @@ export const GET: RequestHandler = async ({ url, platform }) => {
 
 		const userSettings = parseUserSettings(user.settings);
 
-		const eventType = await db
-			.prepare(
-				`SELECT id, duration_minutes as duration, availability_calendars, google_calendar_ids,
-					buffer_minutes, min_notice_minutes, max_advance_days
-				FROM event_types WHERE user_id = ? AND slug = ? AND is_active = 1`
-			)
-			.bind(user.id, eventSlug)
-			.first<{
-				id: string;
-				duration: number;
-				availability_calendars: string | null;
-				google_calendar_ids: string | null;
-				buffer_minutes: number | null;
-				min_notice_minutes: number | null;
-				max_advance_days: number | null;
-			}>();
+		const eventType = await db.queryOne<{
+			id: string;
+			duration: number;
+			availability_calendars: string | null;
+			google_calendar_ids: string | null;
+			buffer_minutes: number | null;
+			min_notice_minutes: number | null;
+			max_advance_days: number | null;
+		}>(
+			`SELECT id, duration_minutes as duration, availability_calendars, google_calendar_ids,
+				buffer_minutes, min_notice_minutes, max_advance_days
+			FROM event_types WHERE user_id = $1 AND slug = $2 AND is_active = TRUE`,
+			[user.id, eventSlug]
+		);
 
 		if (!eventType) {
 			throw error(404, 'Event type not found or inactive');

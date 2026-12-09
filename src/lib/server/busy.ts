@@ -6,6 +6,7 @@ import { getBusyTimes, getValidAccessToken } from './google-calendar';
 import { getOutlookBusyTimes, getValidOutlookAccessToken } from './outlook-calendar';
 import type { TimeSlot } from './slots';
 import { parseGoogleCalendarIds } from './event-overrides';
+import type { Database } from './db';
 
 export interface BusyEnv {
 	GOOGLE_CLIENT_ID: string;
@@ -20,10 +21,12 @@ export interface UserCalendarSettings {
 }
 
 export function parseUserSettings<T extends object = UserCalendarSettings & Record<string, unknown>>(
-	raw: string | null
+	raw: string | Record<string, unknown> | null | undefined
 ): T {
+	if (!raw) return {} as T;
+	if (typeof raw === 'object') return raw as T;
 	try {
-		return raw ? JSON.parse(raw) : ({} as T);
+		return JSON.parse(raw) as T;
 	} catch {
 		return {} as T;
 	}
@@ -35,7 +38,7 @@ export function parseUserSettings<T extends object = UserCalendarSettings & Reco
  */
 export async function loadBusyTimes(
 	env: BusyEnv,
-	db: D1Database,
+	db: Database,
 	userId: string,
 	settings: UserCalendarSettings,
 	eventAvailabilityCalendars: string | null,
@@ -68,14 +71,12 @@ export async function loadBusyTimes(
 		}
 	}
 
-	const bookings = await db
-		.prepare(
-			`SELECT start_time, end_time
-			FROM bookings
-			WHERE user_id = ? AND start_time >= ? AND start_time < ? AND status = 'confirmed'`
-		)
-		.bind(userId, from.toISOString(), to.toISOString())
-		.all<{ start_time: string; end_time: string }>();
+	const bookings = await db.query<{ start_time: string; end_time: string }>(
+		`SELECT start_time, end_time
+		FROM bookings
+		WHERE user_id = $1 AND start_time >= $2 AND start_time < $3 AND status = 'confirmed'`,
+		[userId, from.toISOString(), to.toISOString()]
+	);
 
-	return [...busy, ...(bookings.results ?? []).map((b) => ({ start: b.start_time, end: b.end_time }))];
+	return [...busy, ...bookings.map((b) => ({ start: b.start_time, end: b.end_time }))];
 }

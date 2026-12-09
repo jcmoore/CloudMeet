@@ -2,6 +2,8 @@
  * Per-event-type overrides: booking limits and custom weekly hours
  */
 
+import type { Database, SqlStatement } from './db';
+
 export interface EventHours {
 	day: number;
 	startTime: string;
@@ -82,25 +84,25 @@ export function parseEventOverrides(formData: FormData): EventOverrides | { erro
  * event follows the global schedule again.
  */
 export async function saveEventHours(
-	db: D1Database,
+	db: Database,
 	userId: string,
 	eventTypeId: string,
 	hours: EventHours[] | null
 ): Promise<void> {
-	const statements = [
-		db.prepare('DELETE FROM availability_rules WHERE user_id = ? AND event_type_id = ?').bind(userId, eventTypeId)
+	const statements: SqlStatement[] = [
+		{
+			sql: 'DELETE FROM availability_rules WHERE user_id = $1 AND event_type_id = $2',
+			params: [userId, eventTypeId]
+		}
 	];
 	for (const h of hours ?? []) {
-		statements.push(
-			db
-				.prepare(
-					`INSERT INTO availability_rules (user_id, event_type_id, day_of_week, start_time, end_time)
-					VALUES (?, ?, ?, ?, ?)`
-				)
-				.bind(userId, eventTypeId, h.day, h.startTime, h.endTime)
-		);
+		statements.push({
+			sql: `INSERT INTO availability_rules (user_id, event_type_id, day_of_week, start_time, end_time)
+				VALUES ($1, $2, $3, $4, $5)`,
+			params: [userId, eventTypeId, h.day, h.startTime, h.endTime]
+		});
 	}
-	await db.batch(statements);
+	await db.transaction(statements);
 }
 
 /** Parse the stored JSON array; anything unusable means "follow the global selection". */

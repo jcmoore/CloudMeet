@@ -4,5 +4,5 @@
 -- buffer_minutes already exists: free time kept before and after other events
 -- Event specific weekly hours use availability_rules.event_type_id (no schema change)
 
-ALTER TABLE event_types ADD COLUMN min_notice_minutes INTEGER;
-ALTER TABLE event_types ADD COLUMN max_advance_days INTEGER;
+ALTER TABLE event_types ADD COLUMN IF NOT EXISTS min_notice_minutes INTEGER;
+ALTER TABLE event_types ADD COLUMN IF NOT EXISTS max_advance_days INTEGER;

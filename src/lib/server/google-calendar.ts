@@ -3,6 +3,8 @@
  * Uses REST API directly (no googleapis library) for Cloudflare Workers compatibility
  */
 
+import type { Database } from './db';
+
 export interface CalendarEvent {
 	id: string;
 	summary: string;
@@ -255,18 +257,16 @@ export async function cancelCalendarEvent(
  * Get valid access token (refresh if needed)
  */
 export async function getValidAccessToken(
-	db: D1Database,
+	db: Database,
 	userId: string,
 	clientId: string,
 	clientSecret: string
 ): Promise<string> {
 	// Get user's tokens from database
-	const user = await db
-		.prepare('SELECT google_refresh_token FROM users WHERE id = ?')
-		.bind(userId)
-		.first<{
-			google_refresh_token: string | null;
-		}>();
+	const user = await db.queryOne<{ google_refresh_token: string | null }>(
+		'SELECT google_refresh_token FROM users WHERE id = $1',
+		[userId]
+	);
 
 	if (!user?.google_refresh_token) {
 		throw new Error('User not connected to Google Calendar');

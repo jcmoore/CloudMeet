@@ -5,6 +5,8 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { getCurrentUser } from '$lib/server/auth';
+import { parseUserSettings } from '$lib/server/busy';
+import { getDb } from '$lib/server/db';
 
 export const load: PageServerLoad = async (event) => {
 	const userId = await getCurrentUser(event);
@@ -13,7 +15,7 @@ export const load: PageServerLoad = async (event) => {
 		throw redirect(302, '/auth/login');
 	}
 
-	const db = event.platform?.env?.DB;
+	const db = getDb(event.platform?.env);
 	if (!db) {
 		return {
 			user: null,
@@ -22,25 +24,25 @@ export const load: PageServerLoad = async (event) => {
 	}
 
 	// Get user info including calendar connection status
-	const user = await db
-		.prepare('SELECT id, google_refresh_token, outlook_refresh_token, settings FROM users WHERE id = ?')
-		.bind(userId)
-		.first<{ id: string; google_refresh_token: string | null; outlook_refresh_token: string | null; settings: string | null }>();
+	const user = await db.queryOne<{
+		id: string;
+		google_refresh_token: string | null;
+		outlook_refresh_token: string | null;
+		settings: Record<string, unknown> | string | null;
+	}>(
+		'SELECT id, google_refresh_token, outlook_refresh_token, settings FROM users WHERE id = $1',
+		[userId]
+	);
 
 	// Check if Microsoft OAuth is configured
 	const outlookConfigured = !!(event.platform?.env?.MICROSOFT_CLIENT_ID && event.platform?.env?.MICROSOFT_CLIENT_SECRET);
 
 	// Parse user settings for global calendar defaults
-	let userSettings: {
+	const userSettings = parseUserSettings<{
 		defaultAvailabilityCalendars?: 'google' | 'outlook' | 'both';
 		defaultInviteCalendar?: 'google' | 'outlook';
 		selectedGoogleCalendars?: string[];
-	} = {};
-	try {
-		userSettings = user?.settings ? JSON.parse(user.settings) : {};
-	} catch {
-		userSettings = {};
-	}
+	}>(user?.settings);
 
 	return {
 		user: user ? {

@@ -2,6 +2,8 @@
  * Slot generation shared by the availability endpoints and booking validation
  */
 
+import type { Database } from './db';
+
 export interface TimeSlot {
 	start: string;
 	end: string;
@@ -43,28 +45,29 @@ export function resolveEventLimits(eventType: {
  * otherwise the global schedule (rules without an event type).
  */
 export async function loadRulesByDay(
-	db: D1Database,
+	db: Database,
 	userId: string,
 	eventTypeId: string
 ): Promise<Map<number, AvailabilityRule[]>> {
-	const query = (where: string, ...binds: string[]) =>
-		db
-			.prepare(
-				`SELECT day_of_week, start_time, end_time
-				FROM availability_rules
-				WHERE user_id = ? AND is_active = 1 AND ${where}
-				ORDER BY day_of_week, start_time`
-			)
-			.bind(userId, ...binds)
-			.all<AvailabilityRule>();
-
-	let rules = await query('event_type_id = ?', eventTypeId);
-	if (!rules.results?.length) {
-		rules = await query('event_type_id IS NULL');
+	let rules = await db.query<AvailabilityRule>(
+		`SELECT day_of_week, start_time, end_time
+		FROM availability_rules
+		WHERE user_id = $1 AND is_active = TRUE AND event_type_id = $2
+		ORDER BY day_of_week, start_time`,
+		[userId, eventTypeId]
+	);
+	if (!rules.length) {
+		rules = await db.query<AvailabilityRule>(
+			`SELECT day_of_week, start_time, end_time
+			FROM availability_rules
+			WHERE user_id = $1 AND is_active = TRUE AND event_type_id IS NULL
+			ORDER BY day_of_week, start_time`,
+			[userId]
+		);
 	}
 
 	const byDay = new Map<number, AvailabilityRule[]>();
-	for (const rule of rules.results || []) {
+	for (const rule of rules) {
 		const list = byDay.get(rule.day_of_week) ?? [];
 		list.push(rule);
 		byDay.set(rule.day_of_week, list);

@@ -5,6 +5,8 @@
 import { redirect, fail, error } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { getCurrentUser } from '$lib/server/auth';
+import { parseUserSettings } from '$lib/server/busy';
+import { getDb } from '$lib/server/db';
 import { validateLength, validateFields, MAX_LENGTHS } from '$lib/server/validation';
 import { parseEventOverrides, parseGoogleCalendarIds, saveEventHours } from '$lib/server/event-overrides';
 
@@ -15,7 +17,7 @@ export const load: PageServerLoad = async (event) => {
 		throw redirect(302, '/auth/login');
 	}
 
-	const db = event.platform?.env?.DB;
+	const db = getDb(event.platform?.env);
 	if (!db) {
 		throw error(500, 'Database not available');
 	}
@@ -23,66 +25,61 @@ export const load: PageServerLoad = async (event) => {
 	const eventTypeId = event.params.id;
 
 	// Get user info for calendar connection status and settings
-	const user = await db
-		.prepare('SELECT google_refresh_token, outlook_refresh_token, settings FROM users WHERE id = ?')
-		.bind(userId)
-		.first<{ google_refresh_token: string | null; outlook_refresh_token: string | null; settings: string | null }>();
+	const user = await db.queryOne<{
+		google_refresh_token: string | null;
+		outlook_refresh_token: string | null;
+		settings: Record<string, unknown> | string | null;
+	}>(
+		'SELECT google_refresh_token, outlook_refresh_token, settings FROM users WHERE id = $1',
+		[userId]
+	);
 
 	// Check if Microsoft OAuth is configured
 	const outlookConfigured = !!(event.platform?.env?.MICROSOFT_CLIENT_ID && event.platform?.env?.MICROSOFT_CLIENT_SECRET);
 
 	// Parse user settings for global calendar defaults
-	let userSettings: {
+	const userSettings = parseUserSettings<{
 		defaultAvailabilityCalendars?: 'google' | 'outlook' | 'both';
 		defaultInviteCalendar?: 'google' | 'outlook';
-	} = {};
-	try {
-		userSettings = user?.settings ? JSON.parse(user.settings) : {};
-	} catch {
-		userSettings = {};
-	}
+	}>(user?.settings);
 
 	// Get event type
-	const eventType = await db
-		.prepare(
-			`SELECT id, name, slug, duration_minutes as duration, description, is_active, cover_image,
-				availability_calendars, invite_calendar, buffer_minutes, min_notice_minutes, max_advance_days, google_calendar_ids
-			FROM event_types
-			WHERE id = ? AND user_id = ?`
-		)
-		.bind(eventTypeId, userId)
-		.first<{
-			id: string;
-			name: string;
-			slug: string;
-			duration: number;
-			description: string;
-			is_active: number;
-			cover_image: string | null;
-			availability_calendars: string | null;
-			invite_calendar: string | null;
-			buffer_minutes: number | null;
-			min_notice_minutes: number | null;
-			max_advance_days: number | null;
-			google_calendar_ids: string | null;
-		}>();
+	const eventType = await db.queryOne<{
+		id: string;
+		name: string;
+		slug: string;
+		duration: number;
+		description: string;
+		is_active: boolean;
+		cover_image: string | null;
+		availability_calendars: string | null;
+		invite_calendar: string | null;
+		buffer_minutes: number | null;
+		min_notice_minutes: number | null;
+		max_advance_days: number | null;
+		google_calendar_ids: string | null;
+	}>(
+		`SELECT id, name, slug, duration_minutes as duration, description, is_active, cover_image,
+			availability_calendars, invite_calendar, buffer_minutes, min_notice_minutes, max_advance_days, google_calendar_ids
+		FROM event_types
+		WHERE id = $1 AND user_id = $2`,
+		[eventTypeId, userId]
+	);
 
 	if (!eventType) {
 		throw error(404, 'Event type not found');
 	}
 
-	const customHours = await db
-		.prepare(
-			`SELECT day_of_week, start_time, end_time FROM availability_rules
-			WHERE user_id = ? AND event_type_id = ? AND is_active = 1
-			ORDER BY day_of_week, start_time`
-		)
-		.bind(userId, eventTypeId)
-		.all<{ day_of_week: number; start_time: string; end_time: string }>();
+	const customHours = await db.query<{ day_of_week: number; start_time: string; end_time: string }>(
+		`SELECT day_of_week, start_time, end_time FROM availability_rules
+		WHERE user_id = $1 AND event_type_id = $2 AND is_active = TRUE
+		ORDER BY day_of_week, start_time`,
+		[userId, eventTypeId]
+	);
 
 	return {
 		eventType,
-		customHours: customHours.results ?? [],
+		customHours,
 		googleCalendarIds: parseGoogleCalendarIds(eventType.google_calendar_ids),
 		googleConnected: !!user?.google_refresh_token,
 		outlookConnected: !!user?.outlook_refresh_token,
@@ -100,7 +97,7 @@ export const actions: Actions = {
 			throw redirect(302, '/auth/login');
 		}
 
-		const db = event.platform?.env?.DB;
+		const db = getDb(event.platform?.env);
 		if (!db) {
 			return fail(500, { error: 'Database not available' });
 		}
@@ -108,10 +105,10 @@ export const actions: Actions = {
 		const eventTypeId = event.params.id;
 
 		// Verify ownership
-		const existing = await db
-			.prepare('SELECT id FROM event_types WHERE id = ? AND user_id = ?')
-			.bind(eventTypeId, userId)
-			.first();
+		const existing = await db.queryOne<{ id: string }>(
+			'SELECT id FROM event_types WHERE id = $1 AND user_id = $2',
+			[eventTypeId, userId]
+		);
 
 		if (!existing) {
 			return fail(404, { error: 'Event type not found' });
@@ -158,30 +155,28 @@ export const actions: Actions = {
 
 		try {
 			// Check if slug already exists for this user (excluding current event type)
-			const slugExists = await db
-				.prepare('SELECT id FROM event_types WHERE user_id = ? AND slug = ? AND id != ?')
-				.bind(userId, slugStr, eventTypeId)
-				.first();
+			const slugExists = await db.queryOne<{ id: string }>(
+				'SELECT id FROM event_types WHERE user_id = $1 AND slug = $2 AND id != $3',
+				[userId, slugStr, eventTypeId]
+			);
 
 			if (slugExists) {
 				return fail(400, { error: 'An event type with this slug already exists' });
 			}
 
 			// Update event type
-			await db
-				.prepare(
-					`UPDATE event_types
-					SET name = ?, slug = ?, duration_minutes = ?, description = ?, is_active = ?, cover_image = ?,
-						availability_calendars = ?, invite_calendar = ?,
-						buffer_minutes = ?, min_notice_minutes = ?, max_advance_days = ?, google_calendar_ids = ?
-					WHERE id = ? AND user_id = ?`
-				)
-				.bind(
+			await db.execute(
+				`UPDATE event_types
+				SET name = $1, slug = $2, duration_minutes = $3, description = $4, is_active = $5, cover_image = $6,
+					availability_calendars = $7, invite_calendar = $8,
+					buffer_minutes = $9, min_notice_minutes = $10, max_advance_days = $11, google_calendar_ids = $12
+				WHERE id = $13 AND user_id = $14`,
+				[
 					name.toString(),
 					slugStr,
-					parseInt(duration.toString()),
+					parseInt(duration.toString(), 10),
 					description.toString(),
-					isActive ? 1 : 0,
+					isActive,
 					coverImage ? coverImage.toString() : null,
 					availabilityCalendars ? availabilityCalendars.toString() : null,
 					inviteCalendar ? inviteCalendar.toString() : null,
@@ -191,8 +186,8 @@ export const actions: Actions = {
 					overrides.googleCalendarIds ? JSON.stringify(overrides.googleCalendarIds) : null,
 					eventTypeId,
 					userId
-				)
-				.run();
+				]
+			);
 
 			await saveEventHours(db, userId, eventTypeId, overrides.hours);
 

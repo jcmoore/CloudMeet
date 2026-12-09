@@ -1,10 +1,10 @@
 import type { KVCache } from './kv-cache';
-import type { D1Database } from '@cloudflare/workers-types';
+import type { Database } from '../server/db';
 import { CACHE_STRATEGIES } from './types';
 
 export interface CacheContext {
 	kv: KVCache;
-	db: D1Database;
+	db: Database;
 }
 
 export async function getAvailabilityWithCache(
@@ -69,9 +69,10 @@ async function syncGoogleCalendarIncremental(ctx: CacheContext, userId: string):
 	await ctx.kv.set(calendarStrategy, calendarData);
 	
 	// Update sync token in database
-	await ctx.db.prepare(
-		'UPDATE users SET sync_token = ?, last_sync = ? WHERE id = ?'
-	).bind(calendarData.syncToken, new Date().toISOString(), userId).run();
+	await ctx.db.execute(
+		'UPDATE users SET sync_token = $1, last_sync = $2 WHERE id = $3',
+		[calendarData.syncToken, new Date().toISOString(), userId]
+	);
 }
 
 async function calculateAvailability(
@@ -85,13 +86,12 @@ async function calculateAvailability(
 
 	if (!rules) {
 		// Fetch from database
-		const result = await ctx.db.prepare(`
-			SELECT day_of_week, start_time, end_time
+		rules = await ctx.db.query(
+			`SELECT day_of_week, start_time, end_time
 			FROM availability_rules
-			WHERE user_id = ?
-		`).bind(userId).all();
-
-		rules = result.results as any[];
+			WHERE user_id = $1`,
+			[userId]
+		);
 		await ctx.kv.set(rulesStrategy, rules);
 	}
 
@@ -105,13 +105,12 @@ async function calculateAvailability(
 	let bookings = await ctx.kv.get<any[]>(bookingsStrategy);
 
 	if (!bookings) {
-		const result = await ctx.db.prepare(`
-			SELECT start_time, end_time
+		bookings = await ctx.db.query(
+			`SELECT start_time, end_time
 			FROM bookings
-			WHERE DATE(start_time) = ? AND canceled = 0
-		`).bind(date).all();
-
-		bookings = result.results as any[];
+			WHERE (start_time AT TIME ZONE 'UTC')::date = $1::date AND status != 'canceled'`,
+			[date]
+		);
 		await ctx.kv.set(bookingsStrategy, bookings);
 	}
 

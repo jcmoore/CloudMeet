@@ -3,6 +3,8 @@
  * Uses Microsoft Graph API directly for Cloudflare Workers compatibility
  */
 
+import type { Database } from './db';
+
 export interface OutlookCalendarEvent {
 	id: string;
 	subject: string;
@@ -253,18 +255,16 @@ export async function cancelOutlookCalendarEvent(
  * Get valid Outlook access token (refresh if needed)
  */
 export async function getValidOutlookAccessToken(
-	db: D1Database,
+	db: Database,
 	userId: string,
 	clientId: string,
 	clientSecret: string
 ): Promise<string> {
 	// Get user's Outlook refresh token from database
-	const user = await db
-		.prepare('SELECT outlook_refresh_token FROM users WHERE id = ?')
-		.bind(userId)
-		.first<{
-			outlook_refresh_token: string | null;
-		}>();
+	const user = await db.queryOne<{ outlook_refresh_token: string | null }>(
+		'SELECT outlook_refresh_token FROM users WHERE id = $1',
+		[userId]
+	);
 
 	if (!user?.outlook_refresh_token) {
 		throw new Error('User not connected to Outlook Calendar');
@@ -279,10 +279,10 @@ export async function getValidOutlookAccessToken(
 
 	// If Microsoft returned a new refresh token, update it in the database
 	if (tokens.refresh_token && tokens.refresh_token !== user.outlook_refresh_token) {
-		await db
-			.prepare('UPDATE users SET outlook_refresh_token = ? WHERE id = ?')
-			.bind(tokens.refresh_token, userId)
-			.run();
+		await db.execute(
+			'UPDATE users SET outlook_refresh_token = $1 WHERE id = $2',
+			[tokens.refresh_token, userId]
+		);
 	}
 
 	return tokens.access_token;

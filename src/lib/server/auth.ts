@@ -5,6 +5,7 @@
 
 import type { RequestEvent } from '@sveltejs/kit';
 import { isAccessConfigured, verifyAccessJwt, getOrCreateAccessUser } from './access';
+import { getDb } from './db';
 
 export interface GoogleTokenResponse {
 	access_token: string;
@@ -219,7 +220,8 @@ export async function getCurrentUser(
 		const accessToken = event.request.headers.get('Cf-Access-Jwt-Assertion');
 		if (accessToken) {
 			const identity = await verifyAccessJwt(accessToken, env);
-			if (identity) return getOrCreateAccessUser(env.DB, identity);
+			const db = getDb(env);
+			if (identity && db) return getOrCreateAccessUser(db, identity);
 		}
 	}
 

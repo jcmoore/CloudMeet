@@ -1,6 +1,6 @@
 # CloudMeet
 
-A free, open-source meeting scheduler that runs on Cloudflare. Open-source Calendly alternative with Google Calendar and Outlook Calendar integration.
+A free, open-source meeting scheduler running on Cloudflare Pages and Neon PostgreSQL. Open-source Calendly alternative with Google Calendar and Outlook Calendar integration.
 
 ![CloudMeet Booking Page](static/screenshot.png)
 
@@ -16,7 +16,7 @@ A free, open-source meeting scheduler that runs on Cloudflare. Open-source Calen
 - Configurable email notifications (confirmation, cancellation, reminders)
 - Email settings dashboard to enable/disable and customize emails
 - One-click deploy and update via GitHub Actions
-- Runs entirely on Cloudflare's free tier
+- Runs on Cloudflare Pages and Neon PostgreSQL's free tier
 
 ## Quick Start
 
@@ -26,11 +26,16 @@ A free, open-source meeting scheduler that runs on Cloudflare. Open-source Calen
 2. Click **Create Token**
 3. Select **Edit Cloudflare Workers** template
 4. Under **Account Resources**, select your account
-5. Click **+ Add more** and add: **Account → D1 → Edit**
-6. Click **Continue to summary** → **Create Token**
-7. Copy the token for step 4
+5. Click **Continue to summary** → **Create Token**
+6. Copy the token for step 5
 
-### 2. Setup Google OAuth
+### 2. Create Neon PostgreSQL Database
+
+1. Sign in to the [Neon Console](https://console.neon.tech/) and create a project
+2. Copy the PostgreSQL connection string (`postgresql://user:password@.../neondb?sslmode=require`)
+3. Save it as `DATABASE_URL` for step 5
+
+### 3. Setup Google OAuth
 
 1. Go to [Google Cloud Console](https://console.cloud.google.com/)
 2. Create a new project
@@ -41,13 +46,13 @@ A free, open-source meeting scheduler that runs on Cloudflare. Open-source Calen
 7. Add authorized redirect URI: `https://YOUR-PROJECT.pages.dev/auth/callback`
    - Replace `YOUR-PROJECT` with your Cloudflare Pages project name (you'll get this URL after first deploy, or use your custom domain if you already have one)
    - You can add multiple redirect URIs, so add both the default and custom domain if needed
-8. Save your **Client ID** and **Client Secret** for step 4
+8. Save your **Client ID** and **Client Secret** for step 5
 
-### 3. Create your repository
+### 4. Create your repository
 
 Click **Use this template** > **Create a new repository**.
 
-### 4. Add Repository Secrets
+### 5. Add Repository Secrets
 
 Go to your new repo's **Settings** > **Secrets and variables** > **Actions** > **New repository secret**.
 
@@ -57,11 +62,12 @@ Add these secrets (click "New repository secret" for each one):
 |--------|----------|-------------|
 | `CLOUDFLARE_API_TOKEN` | Yes | Your Cloudflare API token from step 1 |
 | `CLOUDFLARE_ACCOUNT_ID` | Yes | Your [Cloudflare Account ID](https://dash.cloudflare.com) (right sidebar) |
+| `DATABASE_URL` | Yes | Your Neon PostgreSQL connection string from step 2 |
 | `ADMIN_EMAIL` | Yes | Your Google email (only this account can login) |
 | `JWT_SECRET` | Yes | Random string for session tokens ([generate one](https://generate-secret.vercel.app/32)) |
 | `APP_URL` | Yes | Your app URL (e.g., `https://YOUR-PROJECT.pages.dev` or your custom domain) |
-| `GOOGLE_CLIENT_ID` | Yes | From step 2 (ends with `.apps.googleusercontent.com`) |
-| `GOOGLE_CLIENT_SECRET` | Yes | From step 2 |
+| `GOOGLE_CLIENT_ID` | Yes | From step 3 (ends with `.apps.googleusercontent.com`) |
+| `GOOGLE_CLIENT_SECRET` | Yes | From step 3 |
 | `EMAILIT_API_KEY` | No | [Emailit](https://emailit.com) API key for booking emails |
 | `EMAIL_FROM` | No | From address (e.g., `noreply@yourdomain.com`) |
 | `CRON_SECRET` | No | Secures reminder endpoint ([generate one](https://generate-secret.vercel.app/32)) |
@@ -70,7 +76,7 @@ Add these secrets (click "New repository secret" for each one):
 | `CF_ACCESS_TEAM_DOMAIN` | No | Cloudflare Zero Trust login (see below), e.g. `yourteam.cloudflareaccess.com` |
 | `CF_ACCESS_AUD` | No | Application Audience (AUD) tag of your Access application |
 
-### 5. Deploy
+### 6. Deploy
 
 Go to **Actions** > **Deploy to Cloudflare Pages** > **Run workflow** > **Run workflow**.
 
@@ -165,22 +171,22 @@ Each event type can override your global settings. Open **Dashboard** > an event
 | Custom hours | your global availability | Own weekly hours for this event type only |
 | Google calendars | your global calendar selection | Only events in the checked Google calendars block times for this event type |
 
-Existing installs need migrations `0009_event_type_overrides.sql` and `0010_event_type_google_calendars.sql`; the deploy workflow applies them automatically.
+Existing installs need migrations `0009_event_type_overrides.sql` and `0010_event_type_google_calendars.sql`; the deploy workflow applies them automatically, or you can run `npm run db:migrate`.
 
 ## Manual Deployment
 
-The GitHub Actions workflow creates the D1 database, the KV namespace, applies `schema.sql` and all migrations, and writes your secrets into `wrangler.toml`. If you deploy by hand with Wrangler instead, do these steps yourself, in this order:
+The GitHub Actions workflow creates the KV namespace, applies `schema.sql` and all migrations to your Neon PostgreSQL database, and writes your secrets into `wrangler.toml`. If you deploy by hand with Wrangler instead, do these steps yourself, in this order:
 
 ```bash
-npx wrangler d1 create cloudmeet-db
 npx wrangler kv namespace create cloudmeet-kv
-# put both IDs in wrangler.toml, then create the tables:
-npx wrangler d1 execute cloudmeet-db --remote --file=schema.sql
+# put the KV namespace ID in wrangler.toml, and set DATABASE_URL in .dev.vars or your environment, then create the tables:
+npm run db:init
+# (or: psql "$DATABASE_URL" -f schema.sql)
 npm run build
 npx wrangler pages deploy .svelte-kit/cloudflare
 ```
 
-Without the `schema.sql` step every page fails with `D1_ERROR: no such table: users`. `schema.sql` is the full current schema for a new database. The files in `migrations/` are only for databases created before a change, and can be skipped on a fresh install.
+Ensure `DATABASE_URL` (along with the other environment variables from `.env.example`) is configured in your Cloudflare Pages project settings or secrets. Without the `schema.sql` step every page fails with `relation "users" does not exist`. `schema.sql` is the full current schema for a new database. The files in `migrations/` are only for databases created before a change, and can be applied with `npm run db:migrate`.
 
 When setting secrets from a shell, use `printf` and not `echo`: a trailing newline in `GOOGLE_CLIENT_ID` or `JWT_SECRET` makes the login loop without any error.
 
@@ -188,7 +194,7 @@ When setting secrets from a shell, use `printf` and not `echo`: a trailing newli
 
 - Open `https://YOUR-DOMAIN/api/health`. It checks the database, the KV namespace and the required settings, and tells you what is missing (it never shows secret values).
 - Server logs: Cloudflare Dashboard > **Workers & Pages** > your project > **Deployments** > a deployment > **Functions** > **Real-time logs**.
-- `no such table`: run the `schema.sql` step above.
+- `relation "users" does not exist` / `Tables missing`: run `npm run db:init` (or `psql "$DATABASE_URL" -f schema.sql`).
 - Login redirect loop: check for whitespace in the OAuth secrets (the health endpoint reports this), and that the redirect URI in Google Cloud matches `APP_URL` exactly.
 
 ## Project Structure

@@ -4,9 +4,9 @@
 			name?: string;
 			email?: string;
 			profile_image?: string | null;
-			brand_color?: string;
+			brand_color?: string | null;
 			contact_email?: string | null;
-			settings?: string | null;
+			settings?: string | Record<string, unknown> | null;
 		} | null;
 		onProfileSaved?: () => void;
 	}
@@ -15,8 +15,10 @@
 
 	// Parse user settings
 	function getUserSettings() {
+		if (!user?.settings) return {};
+		if (typeof user.settings === 'object') return user.settings as Record<string, any>;
 		try {
-			return user?.settings ? JSON.parse(user.settings) : {};
+			return JSON.parse(user.settings);
 		} catch {
 			return {};
 		}

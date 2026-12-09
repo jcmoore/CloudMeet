@@ -1,16 +1,15 @@
 import type { KVCache } from '$lib/cache/kv-cache';
-import type { D1Database } from '@cloudflare/workers-types';
-import { CACHE_STRATEGIES } from '$lib/cache/types';
+import type { Database } from '$lib/server/db';
 
 export class APIMonitor {
 	constructor(
 		private kv: KVCache,
-		private db: D1Database,
+		private db: Database,
 		private limits = {
 			daily: {
 				kv_reads: 100000,
 				kv_writes: 1000,
-				d1_queries: 1000
+				db_queries: 1000
 			},
 			warning_threshold: 0.8 // Warn at 80% usage
 		}
@@ -24,11 +23,11 @@ export class APIMonitor {
 		return this.track('kv_writes');
 	}
 
-	async trackD1Query(): Promise<boolean> {
-		return this.track('d1_queries');
+	async trackDbQuery(): Promise<boolean> {
+		return this.track('db_queries');
 	}
 
-	private async track(type: 'kv_reads' | 'kv_writes' | 'd1_queries'): Promise<boolean> {
+	private async track(type: 'kv_reads' | 'kv_writes' | 'db_queries'): Promise<boolean> {
 		const today = new Date().toISOString().split('T')[0];
 		const key = `api-usage:${type}:${today}`;
 		
@@ -48,7 +47,7 @@ export class APIMonitor {
 			console.warn(`API usage warning for ${type}: ${count}/${limit} (${Math.round(count/limit*100)}%)`);
 		}
 		
-		// Log to D1 for long-term tracking (batched)
+		// Log to database for long-term tracking (batched)
 		if (count % 100 === 0) { // Only log every 100 requests
 			await this.logToDatabase(type, today, count);
 		}
@@ -58,12 +57,13 @@ export class APIMonitor {
 
 	private async logToDatabase(type: string, date: string, count: number): Promise<void> {
 		try {
-			await this.db.prepare(`
-				INSERT INTO api_usage (date, endpoint, count)
-				VALUES (?, ?, ?)
-				ON CONFLICT(date, endpoint) 
-				DO UPDATE SET count = excluded.count
-			`).bind(date, type, count).run();
+			await this.db.execute(
+				`INSERT INTO api_usage (date, endpoint, count)
+				VALUES ($1, $2, $3)
+				ON CONFLICT (date, endpoint)
+				DO UPDATE SET count = EXCLUDED.count`,
+				[date, type, count]
+			);
 		} catch (error) {
 			console.error('Failed to log API usage to database:', error);
 		}
@@ -71,14 +71,14 @@ export class APIMonitor {
 
 	async getUsageStats(): Promise<{
 		today: Record<string, number>;
-		limits: { kv_reads: number; kv_writes: number; d1_queries: number };
+		limits: { kv_reads: number; kv_writes: number; db_queries: number };
 		percentages: Record<string, number>;
 	}> {
 		const today = new Date().toISOString().split('T')[0];
 		const stats: Record<string, number> = {};
 		const percentages: Record<string, number> = {};
 
-		for (const type of ['kv_reads', 'kv_writes', 'd1_queries'] as const) {
+		for (const type of ['kv_reads', 'kv_writes', 'db_queries'] as const) {
 			const key = `api-usage:${type}:${today}`;
 			const strategy = { key, ttl: 86400 };
 			const count = parseInt(await this.kv.get<string>(strategy) || '0');

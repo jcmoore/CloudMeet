@@ -6,6 +6,7 @@
 import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { exchangeOutlookCode, getOutlookUserProfile } from '$lib/server/outlook-calendar';
+import { getDb } from '$lib/server/db';
 
 export const GET: RequestHandler = async ({ url, platform }) => {
 	const env = platform?.env;
@@ -24,6 +25,10 @@ export const GET: RequestHandler = async ({ url, platform }) => {
 
 	if (!code || !state) {
 		throw redirect(302, '/dashboard?error=invalid_request');
+	}
+
+	if (!env.MICROSOFT_CLIENT_ID || !env.MICROSOFT_CLIENT_SECRET) {
+		throw redirect(302, '/dashboard?error=outlook_not_configured');
 	}
 
 	// Verify state and get userId
@@ -50,11 +55,14 @@ export const GET: RequestHandler = async ({ url, platform }) => {
 		await getOutlookUserProfile(tokens.access_token);
 
 		// Store refresh token in database
-		const db = env.DB;
-		await db
-			.prepare('UPDATE users SET outlook_refresh_token = ? WHERE id = ?')
-			.bind(tokens.refresh_token, storedUserId)
-			.run();
+		const db = getDb(env);
+		if (!db) {
+			throw redirect(302, '/dashboard?error=server_error');
+		}
+		await db.execute(
+			'UPDATE users SET outlook_refresh_token = $1 WHERE id = $2',
+			[tokens.refresh_token, storedUserId]
+		);
 
 		throw redirect(302, '/dashboard?success=outlook_connected');
 	} catch (err: unknown) {

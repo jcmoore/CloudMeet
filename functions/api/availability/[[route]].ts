@@ -3,10 +3,11 @@ import { KVCache } from '../../../src/lib/cache/kv-cache';
 import { CACHE_STRATEGIES } from '../../../src/lib/cache/types';
 import { APIMonitor } from '../../../src/lib/utils/api-monitor';
 import { getAvailabilityWithCache } from '../../../src/lib/cache/strategies';
+import { getDb, type Database } from '../../../src/lib/server/db';
 
 export const onRequestGet: PagesFunction<{
 	KV: KVNamespace;
-	DB: D1Database;
+	DATABASE_URL: string;
 }> = async (context) => {
 	const { request, env } = context;
 	const url = new URL(request.url);
@@ -19,10 +20,18 @@ export const onRequestGet: PagesFunction<{
 			headers: { 'Content-Type': 'application/json' }
 		});
 	}
+
+	const db = getDb(env);
+	if (!db) {
+		return new Response(JSON.stringify({ error: 'Database not configured' }), {
+			status: 500,
+			headers: { 'Content-Type': 'application/json' }
+		});
+	}
 	
 	// Initialize services
 	const kv = new KVCache(env.KV);
-	const monitor = new APIMonitor(kv, env.DB);
+	const monitor = new APIMonitor(kv, db);
 	
 	// Track API usage
 	const canProceed = await monitor.trackKVRead();
@@ -58,7 +67,7 @@ export const onRequestGet: PagesFunction<{
 	try {
 		// Get availability with caching
 		const availability = await getAvailabilityWithCache(
-			{ kv, db: env.DB },
+			{ kv, db },
 			userId,
 			date
 		);
@@ -102,7 +111,7 @@ export const onRequestGet: PagesFunction<{
 // Batch endpoint for fetching multiple dates
 export const onRequestPost: PagesFunction<{
 	KV: KVNamespace;
-	DB: D1Database;
+	DATABASE_URL: string;
 }> = async (context) => {
 	const { request, env } = context;
 	
@@ -115,9 +124,17 @@ export const onRequestPost: PagesFunction<{
 				headers: { 'Content-Type': 'application/json' }
 			});
 		}
+
+		const db = getDb(env);
+		if (!db) {
+			return new Response(JSON.stringify({ error: 'Database not configured' }), {
+				status: 500,
+				headers: { 'Content-Type': 'application/json' }
+			});
+		}
 		
 		const kv = new KVCache(env.KV);
-		const monitor = new APIMonitor(kv, env.DB);
+		const monitor = new APIMonitor(kv, db);
 		
 		// Check if we can proceed
 		await monitor.trackKVRead();
@@ -144,7 +161,7 @@ export const onRequestPost: PagesFunction<{
 			const weekGroups = groupDatesByWeek(uncachedDates);
 			
 			for (const [week, weekDates] of weekGroups) {
-				const weekData = await fetchWeekAvailability(env.DB, userId, week);
+				const weekData = await fetchWeekAvailability(db, userId, week);
 				
 				// Cache and add to results
 				for (const date of weekDates) {
@@ -195,7 +212,7 @@ function getWeekKey(date: Date): string {
 	return `${year}-W${week}`;
 }
 
-async function fetchWeekAvailability(db: D1Database, userId: string, week: string): Promise<any> {
+async function fetchWeekAvailability(db: Database, userId: string, week: string): Promise<any> {
 	// This would fetch from database/calendar
 	// For demo, return mock data
 	return {

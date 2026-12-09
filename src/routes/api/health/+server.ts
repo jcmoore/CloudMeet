@@ -6,6 +6,7 @@
 
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { getDb } from '$lib/server/db';
 
 export const GET: RequestHandler = async ({ platform }) => {
 	const env = platform?.env;
@@ -15,17 +16,24 @@ export const GET: RequestHandler = async ({ platform }) => {
 
 	const checks: Record<string, { ok: boolean; detail?: string }> = {};
 
-	try {
-		await env.DB.prepare('SELECT 1 FROM users LIMIT 1').first();
-		checks.database = { ok: true };
-	} catch (err) {
-		const message = err instanceof Error ? err.message : 'Unknown error';
-		checks.database = {
-			ok: false,
-			detail: message.includes('no such table')
-				? 'Tables missing: run `npx wrangler d1 execute cloudmeet-db --remote --file=schema.sql`'
-				: message
-		};
+	const db = getDb(env);
+	if (!db) {
+		checks.database = { ok: false, detail: 'Missing DATABASE_URL' };
+	} else {
+		try {
+			await db.queryOne('SELECT 1 FROM users LIMIT 1');
+			checks.database = { ok: true };
+		} catch (err) {
+			const message = err instanceof Error ? err.message : 'Unknown error';
+			const code = (err as { code?: string })?.code;
+			checks.database = {
+				ok: false,
+				detail:
+					code === '42P01' || message.includes('does not exist')
+						? 'Tables missing: run `npm run db:init` to apply schema.sql'
+						: message
+			};
+		}
 	}
 
 	try {
@@ -35,11 +43,11 @@ export const GET: RequestHandler = async ({ platform }) => {
 		checks.kv = { ok: false, detail: err instanceof Error ? err.message : 'Unknown error' };
 	}
 
-	const missing = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'JWT_SECRET', 'APP_URL', 'ADMIN_EMAIL'].filter(
+	const missing = ['DATABASE_URL', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'JWT_SECRET', 'APP_URL', 'ADMIN_EMAIL'].filter(
 		(name) => !(env as unknown as Record<string, string | undefined>)[name]
 	);
 	// A trailing newline in a secret breaks OAuth without any error
-	const malformed = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'JWT_SECRET', 'APP_URL']
+	const malformed = ['DATABASE_URL', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'JWT_SECRET', 'APP_URL']
 		.filter((name) => {
 			const value = (env as unknown as Record<string, string | undefined>)[name];
 			return value && value !== value.trim();

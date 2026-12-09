@@ -6,6 +6,8 @@
 import { json, error, type RequestEvent } from '@sveltejs/kit';
 import { getCurrentUser } from '$lib/server/auth';
 import { getEmailTemplates, isEmailEnabled } from '$lib/server/email';
+import { parseUserSettings } from '$lib/server/busy';
+import { getDb } from '$lib/server/db';
 
 export const POST = async (event: RequestEvent) => {
 	const env = event.platform?.env;
@@ -13,7 +15,10 @@ export const POST = async (event: RequestEvent) => {
 		throw error(500, 'Platform env not available');
 	}
 
-	const db = env.DB;
+	const db = getDb(env);
+	if (!db) {
+		throw error(500, 'Database not available');
+	}
 
 	// Get current user
 	const userId = await getCurrentUser(event);
@@ -36,35 +41,33 @@ export const POST = async (event: RequestEvent) => {
 		}
 
 		// Get booking and verify ownership
-		const booking = await db
-			.prepare(
-				`SELECT b.id, b.user_id, b.status, b.start_time, b.end_time,
-				b.attendee_name, b.attendee_email, b.attendee_notes,
-				e.name as event_name, e.slug as event_slug,
-				u.name as host_name, u.email as host_email, u.contact_email, u.settings, u.brand_color
-				FROM bookings b
-				JOIN event_types e ON b.event_type_id = e.id
-				JOIN users u ON b.user_id = u.id
-				WHERE b.id = ?`
-			)
-			.bind(bookingId)
-			.first<{
-				id: string;
-				user_id: string;
-				status: string;
-				start_time: string;
-				end_time: string;
-				attendee_name: string;
-				attendee_email: string;
-				attendee_notes: string | null;
-				event_name: string;
-				event_slug: string;
-				host_name: string;
-				host_email: string;
-				contact_email: string | null;
-				settings: string | null;
-				brand_color: string | null;
-			}>();
+		const booking = await db.queryOne<{
+			id: string;
+			user_id: string;
+			status: string;
+			start_time: string;
+			end_time: string;
+			attendee_name: string;
+			attendee_email: string;
+			attendee_notes: string | null;
+			event_name: string;
+			event_slug: string;
+			host_name: string;
+			host_email: string;
+			contact_email: string | null;
+			settings: Record<string, unknown> | string | null;
+			brand_color: string | null;
+		}>(
+			`SELECT b.id, b.user_id, b.status, b.start_time, b.end_time,
+			b.attendee_name, b.attendee_email, b.attendee_notes,
+			e.name as event_name, e.slug as event_slug,
+			u.name as host_name, u.email as host_email, u.contact_email, u.settings, u.brand_color
+			FROM bookings b
+			JOIN event_types e ON b.event_type_id = e.id
+			JOIN users u ON b.user_id = u.id
+			WHERE b.id = $1`,
+			[bookingId]
+		);
 
 		if (!booking) {
 			throw error(404, 'Booking not found');
@@ -82,32 +85,25 @@ export const POST = async (event: RequestEvent) => {
 		const responseToken = crypto.randomUUID();
 
 		// Create reschedule proposal
-		await db
-			.prepare(
-				`INSERT INTO reschedule_proposals
-				(booking_id, proposed_start_time, proposed_end_time, message, proposed_by, response_token, expires_at)
-				VALUES (?, ?, ?, ?, 'host', ?, datetime('now', '+7 days'))`
-			)
-			.bind(bookingId, proposedStartTime, proposedEndTime, message || null, responseToken)
-			.run();
+		await db.execute(
+			`INSERT INTO reschedule_proposals
+			(booking_id, proposed_start_time, proposed_end_time, message, proposed_by, response_token, expires_at)
+			VALUES ($1, $2, $3, $4, 'host', $5, NOW() + INTERVAL '7 days')`,
+			[bookingId, proposedStartTime, proposedEndTime, message || null, responseToken]
+		);
 
 		// Mark original booking as having a pending proposal
-		await db
-			.prepare(`UPDATE bookings SET status = 'rescheduled' WHERE id = ?`)
-			.bind(bookingId)
-			.run();
+		await db.execute(
+			`UPDATE bookings SET status = 'rescheduled' WHERE id = $1`,
+			[bookingId]
+		);
 
 		// Send email to attendee with proposal
 		if (env.EMAILIT_API_KEY) {
 			try {
 				// Parse user settings for time format
-				let timeFormat: '12h' | '24h' = '12h';
-				try {
-					const settings = booking.settings ? JSON.parse(booking.settings) : {};
-					timeFormat = settings.timeFormat === '24h' ? '24h' : '12h';
-				} catch {
-					// Keep default
-				}
+				const settings = parseUserSettings<{ timeFormat?: string }>(booking.settings);
+				const timeFormat: '12h' | '24h' = settings.timeFormat === '24h' ? '24h' : '12h';
 
 				const appUrl = env.APP_URL || '';
 				const responseUrl = `${appUrl}/reschedule-response/${responseToken}`;

@@ -5,6 +5,7 @@
 import { redirect, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { getCurrentUser } from '$lib/server/auth';
+import { getDb, type SqlStatement } from '$lib/server/db';
 
 export const load: PageServerLoad = async (event) => {
 	const userId = await getCurrentUser(event);
@@ -13,35 +14,33 @@ export const load: PageServerLoad = async (event) => {
 		throw redirect(302, '/auth/login');
 	}
 
-	const db = event.platform?.env?.DB;
+	const db = getDb(event.platform?.env);
 	if (!db) {
 		throw new Error('Database not available');
 	}
 
 	// Get existing availability rules
-	const rules = await db
-		.prepare(
-			`SELECT id, day_of_week, start_time, end_time
-			FROM availability_rules
-			WHERE user_id = ? AND event_type_id IS NULL
-			ORDER BY day_of_week, start_time`
-		)
-		.bind(userId)
-		.all<{
-			id: number;
-			day_of_week: number;
-			start_time: string;
-			end_time: string;
-		}>();
+	const rules = await db.query<{
+		id: string;
+		day_of_week: number;
+		start_time: string;
+		end_time: string;
+	}>(
+		`SELECT id, day_of_week, start_time, end_time
+		FROM availability_rules
+		WHERE user_id = $1 AND event_type_id IS NULL
+		ORDER BY day_of_week, start_time`,
+		[userId]
+	);
 
 	// Get user's timezone
-	const user = await db
-		.prepare('SELECT timezone FROM users WHERE id = ?')
-		.bind(userId)
-		.first<{ timezone: string | null }>();
+	const user = await db.queryOne<{ timezone: string | null }>(
+		'SELECT timezone FROM users WHERE id = $1',
+		[userId]
+	);
 
 	return {
-		rules: rules.results,
+		rules,
 		timezone: user?.timezone || 'UTC'
 	};
 };
@@ -54,7 +53,7 @@ export const actions: Actions = {
 			throw redirect(302, '/auth/login');
 		}
 
-		const db = event.platform?.env?.DB;
+		const db = getDb(event.platform?.env);
 		if (!db) {
 			return fail(500, { error: 'Database not available' });
 		}
@@ -68,34 +67,40 @@ export const actions: Actions = {
 		}
 
 		try {
-			const rules = JSON.parse(rulesJson);
+			const rules = JSON.parse(rulesJson) as Array<{
+				enabled: boolean;
+				day: number;
+				startTime: string;
+				endTime: string;
+			}>;
 
 			// Update user's timezone if provided
 			if (timezone && typeof timezone === 'string') {
-				await db
-					.prepare('UPDATE users SET timezone = ? WHERE id = ?')
-					.bind(timezone, userId)
-					.run();
+				await db.execute(
+					'UPDATE users SET timezone = $1 WHERE id = $2',
+					[timezone, userId]
+				);
 			}
 
-			// Delete existing rules
-			await db
-				.prepare('DELETE FROM availability_rules WHERE user_id = ? AND event_type_id IS NULL')
-				.bind(userId)
-				.run();
+			// Replace existing global rules atomically
+			const statements: SqlStatement[] = [
+				{
+					sql: 'DELETE FROM availability_rules WHERE user_id = $1 AND event_type_id IS NULL',
+					params: [userId]
+				}
+			];
 
-			// Insert new rules
 			for (const rule of rules) {
 				if (!rule.enabled) continue;
 
-				await db
-					.prepare(
-						`INSERT INTO availability_rules (user_id, day_of_week, start_time, end_time)
-						VALUES (?, ?, ?, ?)`
-					)
-					.bind(userId, rule.day, rule.startTime, rule.endTime)
-					.run();
+				statements.push({
+					sql: `INSERT INTO availability_rules (user_id, day_of_week, start_time, end_time)
+						VALUES ($1, $2, $3, $4)`,
+					params: [userId, rule.day, rule.startTime, rule.endTime]
+				});
 			}
+
+			await db.transaction(statements);
 
 			return { success: true };
 		} catch (error) {

@@ -5,6 +5,7 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getCurrentUser } from '$lib/server/auth';
+import { getDb } from '$lib/server/db';
 import { getValidAccessToken, listCalendars } from '$lib/server/google-calendar';
 
 export const GET: RequestHandler = async (event) => {
@@ -18,9 +19,14 @@ export const GET: RequestHandler = async (event) => {
 		throw error(500, 'Platform env not available');
 	}
 
+	const db = getDb(env);
+	if (!db) {
+		throw error(500, 'Database not available');
+	}
+
 	try {
 		const accessToken = await getValidAccessToken(
-			env.DB,
+			db,
 			userId,
 			env.GOOGLE_CLIENT_ID,
 			env.GOOGLE_CLIENT_SECRET
