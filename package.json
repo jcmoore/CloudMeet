@@ -1,16 +1,16 @@
 {
   "name": "cloudmeet",
   "version": "1.0.0",
-  "description": "Open-source Calendly alternative running on Cloudflare Pages and Neon PostgreSQL. Meeting scheduler with Google Calendar and Outlook sync.",
+  "description": "Open-source Calendly alternative running on Cloudflare Workers and Neon PostgreSQL. Meeting scheduler with Google Calendar and Outlook sync.",
   "type": "module",
   "scripts": {
-    "dev": "npm run build && wrangler pages dev .svelte-kit/cloudflare",
+    "dev": "npm run build && wrangler dev",
     "dev:watch": "vite dev",
     "build": "vite build",
     "preview": "vite preview",
     "db:init": "node scripts/db-init.js",
     "db:migrate": "node scripts/db-init.js --migrations",
-    "deploy": "npm run build && wrangler pages deploy .svelte-kit/cloudflare",
+    "deploy": "npm run build && wrangler deploy",
     "prebuild": "node scripts/prebuild.js"
   },
   "keywords": [
