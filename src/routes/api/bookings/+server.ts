@@ -9,14 +9,28 @@ import { createCalendarEvent, getValidAccessToken } from '$lib/server/google-cal
 import { createOutlookCalendarEvent, getValidOutlookAccessToken } from '$lib/server/outlook-calendar';
 import { sendBookingEmail, sendAdminNotificationEmail, getEmailTemplates, isEmailEnabled, type EmailTemplateType } from '$lib/server/email';
 import { loadBusyTimes, parseUserSettings } from '$lib/server/busy';
+import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { getDb } from '$lib/server/db';
+import { checkRateLimit } from '$lib/server/rate-limit';
 import { generateSlots, loadRulesByDay, resolveEventLimits } from '$lib/server/slots';
-import { isValidEmail, validateLength, validateFields, MAX_LENGTHS } from '$lib/server/validation';
+import { isValidEmail, isValidTimezone, validateLength, validateFields, MAX_LENGTHS } from '$lib/server/validation';
 
 export const POST: RequestHandler = async ({ request, platform }) => {
 	const env = platform?.env;
 	if (!env) {
 		throw error(500, 'Platform env not available');
+	}
+
+	const rateLimit = await checkRateLimit(env.KV, request, {
+		bucket: 'bookings',
+		limit: 10,
+		windowSeconds: 600
+	});
+	if (!rateLimit.allowed) {
+		return json(
+			{ error: 'Too many requests. Please try again later.' },
+			{ status: 429, headers: { 'Retry-After': String(rateLimit.retryAfter) } }
+		);
 	}
 
 	try {
@@ -51,8 +65,11 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 			throw error(400, 'Invalid email address');
 		}
 
-		// Verify Turnstile token (if provided)
-		if (turnstileToken) {
+		// Verify Turnstile token (fail closed whenever TURNSTILE_SECRET_KEY is configured)
+		if (env.TURNSTILE_SECRET_KEY) {
+			if (!turnstileToken) {
+				throw error(400, 'Turnstile verification required');
+			}
 			const turnstileResponse = await fetch(
 				'https://challenges.cloudflare.com/turnstile/v0/siteverify',
 				{
@@ -61,8 +78,9 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 						'Content-Type': 'application/json'
 					},
 					body: JSON.stringify({
-						secret: env.TURNSTILE_SECRET_KEY || '',
-						response: turnstileToken
+						secret: env.TURNSTILE_SECRET_KEY,
+						response: turnstileToken,
+						remoteip: request.headers.get('CF-Connecting-IP') || undefined
 					})
 				}
 			);
@@ -175,6 +193,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		let googleEventId: string | null = null;
 		let outlookEventId: string | null = null;
 		let meetingUrl: string | null = null;
+		const tokenOpts = { encryptionKey: getTokenEncryptionKey(env), kv: env.KV };
 
 		if (inviteCalendar === 'google') {
 			// Create Google Calendar event with Google Meet
@@ -183,7 +202,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 					db,
 					user.id,
 					env.GOOGLE_CLIENT_ID,
-					env.GOOGLE_CLIENT_SECRET
+					env.GOOGLE_CLIENT_SECRET,
+					tokenOpts
 				);
 
 				const calendarEvent = await createCalendarEvent(accessToken, {
@@ -221,7 +241,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 					db,
 					user.id,
 					env.MICROSOFT_CLIENT_ID,
-					env.MICROSOFT_CLIENT_SECRET
+					env.MICROSOFT_CLIENT_SECRET,
+					tokenOpts
 				);
 
 				const outlookEvent = await createOutlookCalendarEvent(outlookToken, {
@@ -300,7 +321,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 					hostContactEmail: user.contact_email || undefined,
 					appUrl: env.APP_URL || '',
 					timeFormat,
-					timezone: timezone || 'UTC',
+					timezone: isValidTimezone(timezone) ? timezone : 'UTC',
 					brandColor: user.brand_color || undefined,
 					attendeeNotes: notes || undefined
 				};

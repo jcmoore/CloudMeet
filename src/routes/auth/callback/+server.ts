@@ -5,6 +5,7 @@
 import { redirect, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { exchangeCodeForTokens, getGoogleUserInfo, createSessionToken } from '$lib/server/auth';
+import { encryptToken, getTokenEncryptionKey, timingSafeEqual } from '$lib/server/crypto';
 import { getDb } from '$lib/server/db';
 
 export const GET: RequestHandler = async ({ url, platform, cookies }) => {
@@ -19,28 +20,30 @@ export const GET: RequestHandler = async ({ url, platform, cookies }) => {
 
 	// Handle OAuth errors
 	if (errorParam) {
-		throw error(400, `OAuth error: ${errorParam}`);
+		console.error('OAuth callback returned error:', errorParam);
+		throw error(400, 'Authentication rejected');
 	}
 
 	if (!code || !state) {
 		throw error(400, 'Missing code or state parameter');
 	}
 
-	// Verify state to prevent CSRF
+	const cookieState = cookies.get('oauth_state');
+	cookies.delete('oauth_state', { path: '/' });
+
+	// Verify state in both KV and initiating-browser cookie to prevent CSRF / login fixation
 	const storedState = await env.KV.get(`oauth_state:${state}`);
-	if (!storedState) {
+	await env.KV.delete(`oauth_state:${state}`);
+	if (!storedState || !cookieState || !timingSafeEqual(cookieState, state)) {
 		throw error(400, 'Invalid state parameter');
 	}
-
-	// Delete used state
-	await env.KV.delete(`oauth_state:${state}`);
 
 	const clientId = env.GOOGLE_CLIENT_ID;
 	const clientSecret = env.GOOGLE_CLIENT_SECRET;
 	const appUrl = env.APP_URL;
 	const adminEmail = env.ADMIN_EMAIL;
 
-	if (!clientId || !clientSecret || !appUrl) {
+	if (!clientId || !clientSecret || !appUrl || !adminEmail || !env.JWT_SECRET) {
 		throw error(500, 'Missing OAuth configuration');
 	}
 
@@ -52,8 +55,8 @@ export const GET: RequestHandler = async ({ url, platform, cookies }) => {
 		// Get user info
 		const userInfo = await getGoogleUserInfo(tokens.access_token);
 
-		// Restrict login to admin email only
-		if (adminEmail && userInfo.email !== adminEmail) {
+		// Restrict login to configured admin email only (fail closed, case-insensitive)
+		if (userInfo.email.toLowerCase() !== adminEmail.toLowerCase()) {
 			throw error(403, 'Access denied. Only the admin can log in.');
 		}
 
@@ -63,9 +66,15 @@ export const GET: RequestHandler = async ({ url, platform, cookies }) => {
 			throw error(500, 'Database not available');
 		}
 
+		const encKey = getTokenEncryptionKey(env);
+		const storedRefreshToken =
+			tokens.refresh_token && encKey
+				? await encryptToken(tokens.refresh_token, encKey)
+				: tokens.refresh_token || null;
+
 		// Check if user exists by email
 		let user = await db.queryOne<{ id: string }>(
-			'SELECT id FROM users WHERE email = $1',
+			'SELECT id FROM users WHERE lower(email) = lower($1)',
 			[userInfo.email]
 		);
 
@@ -82,7 +91,7 @@ export const GET: RequestHandler = async ({ url, platform, cookies }) => {
 					userInfo.email,
 					userInfo.name,
 					slug,
-					tokens.refresh_token || null
+					storedRefreshToken
 				]
 			);
 
@@ -96,7 +105,7 @@ export const GET: RequestHandler = async ({ url, platform, cookies }) => {
 					name = $3
 				WHERE id = $4`,
 				[
-					tokens.refresh_token || null,
+					storedRefreshToken,
 					userInfo.email,
 					userInfo.name,
 					user.id
@@ -111,7 +120,7 @@ export const GET: RequestHandler = async ({ url, platform, cookies }) => {
 		cookies.set('session', sessionToken, {
 			path: '/',
 			httpOnly: true,
-			secure: appUrl.startsWith('https'),
+			secure: appUrl.startsWith('https') || url.protocol === 'https:',
 			sameSite: 'lax',
 			maxAge: 60 * 60 * 24 * 7 // 7 days
 		});
@@ -119,11 +128,11 @@ export const GET: RequestHandler = async ({ url, platform, cookies }) => {
 		// Redirect to dashboard
 		throw redirect(302, '/dashboard');
 	} catch (err: any) {
-		// Re-throw redirects
-		if (err?.status && err?.location) {
+		// Re-throw SvelteKit redirects and HTTP errors (e.g. 403)
+		if (err?.status) {
 			throw err;
 		}
 		console.error('OAuth callback error:', err);
-		throw error(500, `Authentication failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
+		throw error(500, 'Authentication failed');
 	}
 };

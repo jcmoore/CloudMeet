@@ -28,10 +28,12 @@ interface AccessClaims {
 }
 
 const JWKS_TTL_MS = 10 * 60 * 1000;
+const FORCE_REFRESH_COOLDOWN_MS = 60 * 1000;
 let jwksCache: { domain: string; keys: Jwk[]; fetchedAt: number } | null = null;
+let lastForceRefreshAt = 0;
 
 export function isAccessConfigured(env: AccessEnv | undefined): boolean {
-	return !!(env?.CF_ACCESS_TEAM_DOMAIN && env?.CF_ACCESS_AUD);
+	return !!(env?.CF_ACCESS_TEAM_DOMAIN && env?.CF_ACCESS_AUD && env?.ADMIN_EMAIL);
 }
 
 function normalizeTeamDomain(domain: string): string {
@@ -39,10 +41,14 @@ function normalizeTeamDomain(domain: string): string {
 	return host.includes('.') ? host : `${host}.cloudflareaccess.com`;
 }
 
-function base64UrlToBytes(input: string): Uint8Array {
+function base64UrlToBytes(input: string): Uint8Array<ArrayBuffer> {
 	const padded = input.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(input.length / 4) * 4, '=');
 	const binary = atob(padded);
-	return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+	const bytes = new Uint8Array(binary.length);
+	for (let i = 0; i < binary.length; i++) {
+		bytes[i] = binary.charCodeAt(i);
+	}
+	return bytes;
 }
 
 function decodeJson<T>(input: string): T {
@@ -50,8 +56,17 @@ function decodeJson<T>(input: string): T {
 }
 
 async function getKeys(domain: string, forceRefresh = false): Promise<Jwk[]> {
-	if (!forceRefresh && jwksCache && jwksCache.domain === domain && Date.now() - jwksCache.fetchedAt < JWKS_TTL_MS) {
-		return jwksCache.keys;
+	const now = Date.now();
+	if (jwksCache && jwksCache.domain === domain) {
+		if (!forceRefresh && now - jwksCache.fetchedAt < JWKS_TTL_MS) {
+			return jwksCache.keys;
+		}
+		if (forceRefresh && now - lastForceRefreshAt < FORCE_REFRESH_COOLDOWN_MS) {
+			return jwksCache.keys;
+		}
+	}
+	if (forceRefresh) {
+		lastForceRefreshAt = now;
 	}
 	const response = await fetch(`https://${domain}/cdn-cgi/access/certs`);
 	if (!response.ok) {
@@ -66,7 +81,7 @@ async function getKeys(domain: string, forceRefresh = false): Promise<Jwk[]> {
  * Verify an Access JWT and return the authenticated email, or null if invalid.
  */
 export async function verifyAccessJwt(token: string, env: AccessEnv): Promise<{ email: string; name?: string } | null> {
-	if (!env.CF_ACCESS_TEAM_DOMAIN || !env.CF_ACCESS_AUD) return null;
+	if (!env.CF_ACCESS_TEAM_DOMAIN || !env.CF_ACCESS_AUD || !env.ADMIN_EMAIL) return null;
 
 	try {
 		const domain = normalizeTeamDomain(env.CF_ACCESS_TEAM_DOMAIN);
@@ -104,11 +119,12 @@ export async function verifyAccessJwt(token: string, env: AccessEnv): Promise<{ 
 
 		if (claims.iss !== `https://${domain}`) return null;
 		if (!audiences.includes(env.CF_ACCESS_AUD)) return null;
-		if (claims.exp <= now || (claims.nbf && claims.nbf > now)) return null;
+		if (typeof claims.exp !== 'number' || claims.exp <= now) return null;
+		if (claims.nbf !== undefined && (typeof claims.nbf !== 'number' || claims.nbf > now)) return null;
 		if (!claims.email) return null;
 
 		// Same restriction as the Google login: only the admin may enter
-		if (env.ADMIN_EMAIL && claims.email.toLowerCase() !== env.ADMIN_EMAIL.toLowerCase()) return null;
+		if (claims.email.toLowerCase() !== env.ADMIN_EMAIL.toLowerCase()) return null;
 
 		return { email: claims.email, name: claims.name };
 	} catch (err) {

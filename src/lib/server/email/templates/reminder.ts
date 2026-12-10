@@ -4,6 +4,7 @@
 
 import type { BookingEmailData } from '../types';
 import { createEmailFormatters } from '../formatters';
+import { escapeHtml, escapeHtmlWithBreaks, sanitizeBrandColor } from '../../validation';
 import { generateBaseEmail, generateActionButton, generateManagementLinks } from './base';
 
 type ReminderType = 'reminder_24h' | 'reminder_1h' | 'reminder_30m';
@@ -25,21 +26,21 @@ const URGENCY_COLORS: Record<ReminderType, { bg: string; text: string; gradient:
  */
 export function generateReminderEmail(data: BookingEmailData, reminderType: ReminderType): string {
 	const { formatDate, formatTime } = createEmailFormatters(data.timeFormat, data.timezone);
-	const brandColor = data.brandColor || '#3b82f6';
+	const brandColor = sanitizeBrandColor(data.brandColor);
 
-	const cancelUrl = `${data.appUrl}/cancel/${data.bookingId}`;
-	const rescheduleUrl = `${data.appUrl}/reschedule/${data.bookingId}`;
+	const cancelUrl = `${data.appUrl}/cancel/${encodeURIComponent(data.bookingId)}`;
+	const rescheduleUrl = `${data.appUrl}/reschedule/${encodeURIComponent(data.bookingId)}`;
 
 	const colors = URGENCY_COLORS[reminderType];
 	const timeLabel = TIME_LABELS[reminderType];
 
 	const headerContent = `
-		<h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700;">Meeting ${timeLabel}!</h1>
+		<h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700;">Meeting ${escapeHtml(timeLabel)}!</h1>
 	`;
 
 	const customMessageSection = data.customMessage ? `
 		<p style="margin: 0 0 30px; color: #4b5563; font-size: 16px; line-height: 24px; padding: 16px; background-color: #f9fafb; border-radius: 8px; border-left: 4px solid ${brandColor};">
-			${data.customMessage}
+			${escapeHtmlWithBreaks(data.customMessage)}
 		</p>
 	` : '';
 
@@ -52,19 +53,19 @@ export function generateReminderEmail(data: BookingEmailData, reminderType: Remi
 
 	const bodyContent = `
 		<p style="margin: 0 0 20px; color: #4b5563; font-size: 16px; line-height: 24px;">
-			Hi <strong>${data.attendeeName}</strong>,
+			Hi <strong>${escapeHtml(data.attendeeName)}</strong>,
 		</p>
 		<p style="margin: 0 0 30px; color: #4b5563; font-size: 16px; line-height: 24px;">
-			This is a friendly reminder about your upcoming meeting with <strong>${data.hostName}</strong>.
+			This is a friendly reminder about your upcoming meeting with <strong>${escapeHtml(data.hostName)}</strong>.
 		</p>
 		${customMessageSection}
 
 		<table role="presentation" style="width: 100%; border-collapse: collapse; background-color: ${colors.bg}; border-radius: 8px; margin-bottom: 30px;">
 			<tr>
 				<td style="padding: 24px;">
-					<div style="color: ${colors.text}; font-size: 14px; margin-bottom: 8px; font-weight: 600;">${data.eventName}</div>
-					<div style="color: ${colors.text}; font-size: 20px; font-weight: 700;">${formatDate(data.startTime)}</div>
-					<div style="color: ${colors.text}; font-size: 18px; margin-top: 4px;">${formatTime(data.startTime)} - ${formatTime(data.endTime)}</div>
+					<div style="color: ${colors.text}; font-size: 14px; margin-bottom: 8px; font-weight: 600;">${escapeHtml(data.eventName)}</div>
+					<div style="color: ${colors.text}; font-size: 20px; font-weight: 700;">${escapeHtml(formatDate(data.startTime))}</div>
+					<div style="color: ${colors.text}; font-size: 18px; margin-top: 4px;">${escapeHtml(formatTime(data.startTime))} - ${escapeHtml(formatTime(data.endTime))}</div>
 				</td>
 			</tr>
 		</table>
@@ -78,7 +79,7 @@ export function generateReminderEmail(data: BookingEmailData, reminderType: Remi
 		headerGradient: colors.gradient,
 		headerContent,
 		bodyContent,
-		footerContent: `This is an automated email from ${data.hostName}'s meeting scheduler.`,
+		footerContent: `This is an automated email from ${escapeHtml(data.hostName)}'s meeting scheduler.`,
 		hostName: data.hostName
 	});
 }

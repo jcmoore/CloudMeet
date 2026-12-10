@@ -2,6 +2,14 @@
  * Base email template structure
  */
 
+import {
+	escapeHtml,
+	escapeHtmlWithBreaks,
+	sanitizeBrandColor,
+	sanitizeRichTextHtml,
+	sanitizeSafeUrl
+} from '../../validation';
+
 export interface BaseTemplateOptions {
 	title: string;
 	headerGradient: string;
@@ -21,7 +29,7 @@ export function generateBaseEmail(options: BaseTemplateOptions): string {
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>${options.title}</title>
+	<title>${escapeHtml(options.title)}</title>
 </head>
 <body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f3f4f6;">
 	<table role="presentation" style="width: 100%; border-collapse: collapse; background-color: #f3f4f6;">
@@ -74,6 +82,9 @@ export function generateMeetingDetailsCard(options: {
 }): string {
 	const { eventName, eventDescription, formattedDate, formattedTime, meetingUrl, meetingType = 'google_meet', brandColor = '#3b82f6' } = options;
 	const meetingLabel = meetingType === 'teams' ? 'Microsoft Teams' : 'Google Meet';
+	const safeColor = sanitizeBrandColor(brandColor);
+	const safeMeetingUrl = sanitizeSafeUrl(meetingUrl);
+	const safeDescription = eventDescription ? sanitizeRichTextHtml(eventDescription) : '';
 
 	return `
 <table role="presentation" style="width: 100%; border-collapse: collapse; background-color: #f9fafb; border-radius: 8px; border: 1px solid #e5e7eb; margin-bottom: 30px;">
@@ -83,24 +94,24 @@ export function generateMeetingDetailsCard(options: {
 
 			<div style="margin-bottom: 12px;">
 				<div style="color: #6b7280; font-size: 14px; margin-bottom: 4px;">Event</div>
-				<div style="color: #111827; font-size: 16px; font-weight: 500;">${eventName}</div>
-				${eventDescription ? `<div style="color: #6b7280; font-size: 14px; margin-top: 4px;">${eventDescription}</div>` : ''}
+				<div style="color: #111827; font-size: 16px; font-weight: 500;">${escapeHtml(eventName)}</div>
+				${safeDescription ? `<div style="color: #6b7280; font-size: 14px; margin-top: 4px;">${safeDescription}</div>` : ''}
 			</div>
 
 			<div style="margin-bottom: 12px;">
 				<div style="color: #6b7280; font-size: 14px; margin-bottom: 4px;">Date</div>
-				<div style="color: #111827; font-size: 16px; font-weight: 500;">${formattedDate}</div>
+				<div style="color: #111827; font-size: 16px; font-weight: 500;">${escapeHtml(formattedDate)}</div>
 			</div>
 
 			<div style="margin-bottom: 12px;">
 				<div style="color: #6b7280; font-size: 14px; margin-bottom: 4px;">Time</div>
-				<div style="color: #111827; font-size: 16px; font-weight: 500;">${formattedTime}</div>
+				<div style="color: #111827; font-size: 16px; font-weight: 500;">${escapeHtml(formattedTime)}</div>
 			</div>
 
-			${meetingUrl ? `
+			${safeMeetingUrl ? `
 			<div>
 				<div style="color: #6b7280; font-size: 14px; margin-bottom: 4px;">Location</div>
-				<a href="${meetingUrl}" style="color: ${brandColor}; font-size: 16px; font-weight: 500; text-decoration: none;">${meetingLabel}</a>
+				<a href="${escapeHtml(safeMeetingUrl)}" style="color: ${safeColor}; font-size: 16px; font-weight: 500; text-decoration: none;">${escapeHtml(meetingLabel)}</a>
 			</div>
 			` : ''}
 		</td>
@@ -117,8 +128,8 @@ export function generateAttendeeNotesCard(attendeeName: string, notes: string): 
 <table role="presentation" style="width: 100%; border-collapse: collapse; background-color: #fef3c7; border-radius: 8px; border: 1px solid #fcd34d; margin-bottom: 30px;">
 	<tr>
 		<td style="padding: 20px;">
-			<div style="color: #92400e; font-size: 14px; font-weight: 600; margin-bottom: 8px;">Message from ${attendeeName}:</div>
-			<div style="color: #78350f; font-size: 15px; line-height: 22px;">${notes}</div>
+			<div style="color: #92400e; font-size: 14px; font-weight: 600; margin-bottom: 8px;">Message from ${escapeHtml(attendeeName)}:</div>
+			<div style="color: #78350f; font-size: 15px; line-height: 22px;">${escapeHtmlWithBreaks(notes)}</div>
 		</td>
 	</tr>
 </table>
@@ -134,7 +145,7 @@ export function generateYourMessageCard(notes: string): string {
 	<tr>
 		<td style="padding: 20px;">
 			<div style="color: #92400e; font-size: 14px; font-weight: 600; margin-bottom: 8px;">Your message:</div>
-			<div style="color: #78350f; font-size: 15px; line-height: 22px;">${notes}</div>
+			<div style="color: #78350f; font-size: 15px; line-height: 22px;">${escapeHtmlWithBreaks(notes)}</div>
 		</td>
 	</tr>
 </table>
@@ -145,11 +156,15 @@ export function generateYourMessageCard(notes: string): string {
  * Generate action button
  */
 export function generateActionButton(url: string, text: string, brandColor: string = '#3b82f6'): string {
+	const safeUrl = sanitizeSafeUrl(url);
+	if (!safeUrl) return '';
+	const safeColor = sanitizeBrandColor(brandColor);
+
 	return `
 <table role="presentation" style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
 	<tr>
 		<td align="center">
-			<a href="${url}" style="display: inline-block; padding: 14px 32px; background-color: ${brandColor}; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px;">${text}</a>
+			<a href="${escapeHtml(safeUrl)}" style="display: inline-block; padding: 14px 32px; background-color: ${safeColor}; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 16px;">${escapeHtml(text)}</a>
 		</td>
 	</tr>
 </table>
@@ -160,13 +175,18 @@ export function generateActionButton(url: string, text: string, brandColor: stri
  * Generate management links (reschedule/cancel)
  */
 export function generateManagementLinks(rescheduleUrl: string, cancelUrl: string, brandColor: string = '#3b82f6'): string {
+	const safeRescheduleUrl = sanitizeSafeUrl(rescheduleUrl);
+	const safeCancelUrl = sanitizeSafeUrl(cancelUrl);
+	if (!safeRescheduleUrl && !safeCancelUrl) return '';
+	const safeColor = sanitizeBrandColor(brandColor);
+
 	return `
 <table role="presentation" style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
 	<tr>
 		<td align="center">
-			<a href="${rescheduleUrl}" style="display: inline-block; margin: 0 8px; color: ${brandColor}; text-decoration: none; font-size: 14px;">Reschedule</a>
-			<span style="color: #d1d5db;">|</span>
-			<a href="${cancelUrl}" style="display: inline-block; margin: 0 8px; color: #ef4444; text-decoration: none; font-size: 14px;">Cancel</a>
+			${safeRescheduleUrl ? `<a href="${escapeHtml(safeRescheduleUrl)}" style="display: inline-block; margin: 0 8px; color: ${safeColor}; text-decoration: none; font-size: 14px;">Reschedule</a>` : ''}
+			${safeRescheduleUrl && safeCancelUrl ? '<span style="color: #d1d5db;">|</span>' : ''}
+			${safeCancelUrl ? `<a href="${escapeHtml(safeCancelUrl)}" style="display: inline-block; margin: 0 8px; color: #ef4444; text-decoration: none; font-size: 14px;">Cancel</a>` : ''}
 		</td>
 	</tr>
 </table>

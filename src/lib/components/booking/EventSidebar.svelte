@@ -36,7 +36,10 @@
 		if (eventType?.description) {
 			if (browser) {
 				import('isomorphic-dompurify').then(({ default: DOMPurify }) => {
-					sanitizedDescription = DOMPurify.sanitize(eventType.description!);
+					sanitizedDescription = DOMPurify.sanitize(eventType.description!, {
+						ALLOWED_TAGS: ['b', 'strong', 'i', 'em', 'u', 'ul', 'ol', 'li', 'p', 'br', 'div'],
+						ALLOWED_ATTR: []
+					});
 				});
 			} else {
 				// During SSR, escape basic HTML entities as a fallback

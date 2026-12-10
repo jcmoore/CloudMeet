@@ -5,6 +5,12 @@
 import type { BookingEmailData } from '../types';
 import { createEmailFormatters } from '../formatters';
 import {
+	escapeHtml,
+	sanitizeBrandColor,
+	sanitizeHeaderValue,
+	stripHtmlToText
+} from '../../validation';
+import {
 	generateBaseEmail,
 	generateMeetingDetailsCard,
 	generateYourMessageCard,
@@ -17,11 +23,12 @@ import {
  */
 export function generateBookingEmail(data: BookingEmailData): string {
 	const { formatDate, formatTime } = createEmailFormatters(data.timeFormat, data.timezone);
-	const contactEmail = data.hostContactEmail || data.hostEmail;
-	const brandColor = data.brandColor || '#3b82f6';
+	const contactEmail = sanitizeHeaderValue(data.hostContactEmail || data.hostEmail);
+	const safeContactHref = escapeHtml(contactEmail.replace(/[?&#\s]/g, ''));
+	const brandColor = sanitizeBrandColor(data.brandColor);
 
-	const cancelUrl = `${data.appUrl}/cancel/${data.bookingId}`;
-	const rescheduleUrl = `${data.appUrl}/reschedule/${data.bookingId}`;
+	const cancelUrl = `${data.appUrl}/cancel/${encodeURIComponent(data.bookingId)}`;
+	const rescheduleUrl = `${data.appUrl}/reschedule/${encodeURIComponent(data.bookingId)}`;
 
 	const headerContent = `
 		<div style="width: 64px; height: 64px; margin: 0 auto 20px; background-color: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
@@ -56,10 +63,10 @@ export function generateBookingEmail(data: BookingEmailData): string {
 
 	const bodyContent = `
 		<p style="margin: 0 0 20px; color: #4b5563; font-size: 16px; line-height: 24px;">
-			Hi <strong>${data.attendeeName}</strong>,
+			Hi <strong>${escapeHtml(data.attendeeName)}</strong>,
 		</p>
 		<p style="margin: 0 0 30px; color: #4b5563; font-size: 16px; line-height: 24px;">
-			Your meeting with <strong>${data.hostName}</strong> has been confirmed. We're looking forward to speaking with you!
+			Your meeting with <strong>${escapeHtml(data.hostName)}</strong> has been confirmed. We're looking forward to speaking with you!
 		</p>
 
 		${meetingDetails}
@@ -68,7 +75,7 @@ export function generateBookingEmail(data: BookingEmailData): string {
 		${managementLinks}
 
 		<p style="margin: 0; color: #6b7280; font-size: 14px; line-height: 20px;">
-			If you need to make changes or have any questions, please reply to this email or contact <a href="mailto:${contactEmail}" style="color: ${brandColor}; text-decoration: none;">${contactEmail}</a>.
+			If you need to make changes or have any questions, please reply to this email or contact <a href="mailto:${safeContactHref}" style="color: ${brandColor}; text-decoration: none;">${escapeHtml(contactEmail)}</a>.
 		</p>
 	`;
 
@@ -77,7 +84,7 @@ export function generateBookingEmail(data: BookingEmailData): string {
 		headerGradient: brandColor,
 		headerContent,
 		bodyContent,
-		footerContent: `This is an automated email from ${data.hostName}'s meeting scheduler.`,
+		footerContent: `This is an automated email from ${escapeHtml(data.hostName)}'s meeting scheduler.`,
 		hostName: data.hostName
 	});
 }
@@ -89,8 +96,9 @@ export function generateBookingEmailText(data: BookingEmailData): string {
 	const { formatDateTime } = createEmailFormatters(data.timeFormat, data.timezone);
 	const contactEmail = data.hostContactEmail || data.hostEmail;
 
-	const cancelUrl = `${data.appUrl}/cancel/${data.bookingId}`;
-	const rescheduleUrl = `${data.appUrl}/reschedule/${data.bookingId}`;
+	const cancelUrl = `${data.appUrl}/cancel/${encodeURIComponent(data.bookingId)}`;
+	const rescheduleUrl = `${data.appUrl}/reschedule/${encodeURIComponent(data.bookingId)}`;
+	const plainDescription = data.eventDescription ? stripHtmlToText(data.eventDescription) : '';
 
 	return `
 Meeting Confirmed!
@@ -101,7 +109,7 @@ Your meeting with ${data.hostName} has been confirmed. We're looking forward to 
 
 MEETING DETAILS
 Event: ${data.eventName}
-${data.eventDescription ? `Description: ${data.eventDescription}` : ''}
+${plainDescription ? `Description: ${plainDescription}` : ''}
 Time: ${formatDateTime(data.startTime)} - ${formatDateTime(data.endTime)}
 ${data.meetingUrl ? `Location: ${data.meetingUrl}` : ''}
 

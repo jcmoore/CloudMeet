@@ -27,6 +27,7 @@ export {
 
 import type { BookingEmailData, RescheduleEmailData, EmailTemplate, EmailTemplateType } from './types';
 import type { Database } from '../db';
+import { formatFromHeader, sanitizeHeaderValue } from '../validation';
 import { replaceSubjectVariables } from './formatters';
 import {
 	generateBookingEmail,
@@ -59,9 +60,11 @@ export async function sendBookingEmail(
 ): Promise<void> {
 	const htmlBody = generateBookingEmail(data);
 	const textBody = generateBookingEmailText(data);
-	const subject = customSubject
-		? replaceSubjectVariables(customSubject, data)
-		: `Meeting Confirmed: ${data.eventName} with ${data.hostName}`;
+	const subject = sanitizeHeaderValue(
+		customSubject
+			? replaceSubjectVariables(customSubject, data)
+			: `Meeting Confirmed: ${data.eventName} with ${data.hostName}`
+	);
 
 	try {
 		const response = await fetch('https://api.emailit.com/v2/emails', {
@@ -71,9 +74,9 @@ export async function sendBookingEmail(
 				Authorization: `Bearer ${config.apiKey}`
 			},
 			body: JSON.stringify({
-				from: `${data.hostName} <${config.from}>`,
-				to: data.attendeeEmail,
-				reply_to: config.replyTo,
+				from: formatFromHeader(data.hostName, config.from),
+				to: sanitizeHeaderValue(data.attendeeEmail),
+				reply_to: sanitizeHeaderValue(config.replyTo),
 				subject,
 				text: textBody,
 				html: htmlBody
@@ -99,9 +102,11 @@ export async function sendCancellationEmail(
 	customSubject?: string
 ): Promise<void> {
 	const htmlBody = generateCancellationEmail(data);
-	const subject = customSubject
-		? replaceSubjectVariables(customSubject, data)
-		: `Meeting Cancelled: ${data.eventName}`;
+	const subject = sanitizeHeaderValue(
+		customSubject
+			? replaceSubjectVariables(customSubject, data)
+			: `Meeting Cancelled: ${data.eventName}`
+	);
 
 	try {
 		const response = await fetch('https://api.emailit.com/v2/emails', {
@@ -111,9 +116,9 @@ export async function sendCancellationEmail(
 				Authorization: `Bearer ${config.apiKey}`
 			},
 			body: JSON.stringify({
-				from: `${data.hostName} <${config.from}>`,
-				to: data.attendeeEmail,
-				reply_to: config.replyTo,
+				from: formatFromHeader(data.hostName, config.from),
+				to: sanitizeHeaderValue(data.attendeeEmail),
+				reply_to: sanitizeHeaderValue(config.replyTo),
 				subject,
 				html: htmlBody
 			})
@@ -138,9 +143,11 @@ export async function sendRescheduleEmail(
 	customSubject?: string
 ): Promise<void> {
 	const htmlBody = generateRescheduleEmail(data);
-	const subject = customSubject
-		? replaceSubjectVariables(customSubject, data)
-		: `Meeting Rescheduled: ${data.eventName} with ${data.hostName}`;
+	const subject = sanitizeHeaderValue(
+		customSubject
+			? replaceSubjectVariables(customSubject, data)
+			: `Meeting Rescheduled: ${data.eventName} with ${data.hostName}`
+	);
 
 	try {
 		const response = await fetch('https://api.emailit.com/v2/emails', {
@@ -150,9 +157,9 @@ export async function sendRescheduleEmail(
 				Authorization: `Bearer ${config.apiKey}`
 			},
 			body: JSON.stringify({
-				from: `${data.hostName} <${config.from}>`,
-				to: data.attendeeEmail,
-				reply_to: config.replyTo,
+				from: formatFromHeader(data.hostName, config.from),
+				to: sanitizeHeaderValue(data.attendeeEmail),
+				reply_to: sanitizeHeaderValue(config.replyTo),
 				subject,
 				html: htmlBody
 			})
@@ -178,9 +185,11 @@ export async function sendReminderEmail(
 	customSubject?: string
 ): Promise<void> {
 	const htmlBody = generateReminderEmail(data, reminderType);
-	const subject = customSubject
-		? replaceSubjectVariables(customSubject, data)
-		: getDefaultReminderSubject(data, reminderType);
+	const subject = sanitizeHeaderValue(
+		customSubject
+			? replaceSubjectVariables(customSubject, data)
+			: getDefaultReminderSubject(data, reminderType)
+	);
 
 	try {
 		const response = await fetch('https://api.emailit.com/v2/emails', {
@@ -190,9 +199,9 @@ export async function sendReminderEmail(
 				Authorization: `Bearer ${config.apiKey}`
 			},
 			body: JSON.stringify({
-				from: `${data.hostName} <${config.from}>`,
-				to: data.attendeeEmail,
-				reply_to: config.replyTo,
+				from: formatFromHeader(data.hostName, config.from),
+				to: sanitizeHeaderValue(data.attendeeEmail),
+				reply_to: sanitizeHeaderValue(config.replyTo),
 				subject,
 				html: htmlBody
 			})
@@ -226,9 +235,9 @@ export async function sendAdminNotificationEmail(
 				Authorization: `Bearer ${config.apiKey}`
 			},
 			body: JSON.stringify({
-				from: `CloudMeet <${config.from}>`,
-				to: adminEmail,
-				subject: `New Booking: ${data.eventName} with ${data.attendeeName}`,
+				from: formatFromHeader('CloudMeet', config.from),
+				to: sanitizeHeaderValue(adminEmail),
+				subject: sanitizeHeaderValue(`New Booking: ${data.eventName} with ${data.attendeeName}`),
 				html: htmlBody
 			})
 		});
@@ -261,9 +270,9 @@ export async function sendAdminCancellationNotification(
 				Authorization: `Bearer ${config.apiKey}`
 			},
 			body: JSON.stringify({
-				from: `CloudMeet <${config.from}>`,
-				to: adminEmail,
-				subject: `Booking Cancelled: ${data.eventName} with ${data.attendeeName}`,
+				from: formatFromHeader('CloudMeet', config.from),
+				to: sanitizeHeaderValue(adminEmail),
+				subject: sanitizeHeaderValue(`Booking Cancelled: ${data.eventName} with ${data.attendeeName}`),
 				html: htmlBody
 			})
 		});
@@ -296,9 +305,9 @@ export async function sendAdminRescheduleNotification(
 				Authorization: `Bearer ${config.apiKey}`
 			},
 			body: JSON.stringify({
-				from: `CloudMeet <${config.from}>`,
-				to: adminEmail,
-				subject: `Booking Rescheduled: ${data.eventName} with ${data.attendeeName}`,
+				from: formatFromHeader('CloudMeet', config.from),
+				to: sanitizeHeaderValue(adminEmail),
+				subject: sanitizeHeaderValue(`Booking Rescheduled: ${data.eventName} with ${data.attendeeName}`),
 				html: htmlBody
 			})
 		});

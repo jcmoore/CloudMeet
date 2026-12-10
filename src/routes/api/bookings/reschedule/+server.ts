@@ -8,13 +8,28 @@ import type { RequestHandler } from './$types';
 import { createCalendarEvent, cancelCalendarEvent, getValidAccessToken } from '$lib/server/google-calendar';
 import { sendRescheduleEmail, sendAdminRescheduleNotification, getEmailTemplates, isEmailEnabled } from '$lib/server/email';
 import { loadBusyTimes, parseUserSettings } from '$lib/server/busy';
+import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { getDb } from '$lib/server/db';
+import { checkRateLimit } from '$lib/server/rate-limit';
 import { generateSlots, loadRulesByDay, resolveEventLimits } from '$lib/server/slots';
+import { isValidTimezone } from '$lib/server/validation';
 
 export const POST: RequestHandler = async ({ request, platform }) => {
 	const env = platform?.env;
 	if (!env) {
 		throw error(500, 'Platform env not available');
+	}
+
+	const rateLimit = await checkRateLimit(env.KV, request, {
+		bucket: 'reschedule',
+		limit: 10,
+		windowSeconds: 600
+	});
+	if (!rateLimit.allowed) {
+		return json(
+			{ error: 'Too many requests. Please try again later.' },
+			{ status: 429, headers: { 'Retry-After': String(rateLimit.retryAfter) } }
+		);
 	}
 
 	try {
@@ -74,7 +89,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 			FROM bookings b
 			JOIN event_types e ON b.event_type_id = e.id
 			JOIN users u ON b.user_id = u.id
-			WHERE b.id = $1 AND b.status IN ('confirmed', 'rescheduled')`,
+			WHERE b.id = $1 AND b.status IN ('confirmed', 'rescheduled') AND b.start_time > NOW()`,
 			[bookingId]
 		);
 
@@ -141,7 +156,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 				db,
 				originalBooking.user_id,
 				env.GOOGLE_CLIENT_ID,
-				env.GOOGLE_CLIENT_SECRET
+				env.GOOGLE_CLIENT_SECRET,
+				{ encryptionKey: getTokenEncryptionKey(env), kv: env.KV }
 			);
 
 			// Cancel old calendar event if it exists
@@ -178,7 +194,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 			});
 
 			newCalendarEventId = calendarEvent.id;
-			newMeetingUrl = calendarEvent.hangoutLink || calendarEvent.htmlLink || null;
+			newMeetingUrl = calendarEvent.hangoutLink || null;
 		} catch (err) {
 			console.error('Error with Google Calendar:', err);
 			// Continue without calendar event if there's an error
@@ -229,6 +245,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 
 				const replyToEmail = originalBooking.contact_email || originalBooking.host_email;
 				const templates = await getEmailTemplates(db, originalBooking.user_id);
+				const safeTimezone = isValidTimezone(timezone) ? timezone : 'UTC';
 
 				// Check if reschedule email template is enabled (default to true)
 				if (isEmailEnabled(templates, 'reschedule')) {
@@ -250,7 +267,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 							hostContactEmail: originalBooking.contact_email || undefined,
 							appUrl: env.APP_URL || '',
 							timeFormat,
-							timezone: timezone || 'UTC',
+							timezone: safeTimezone,
 							brandColor: originalBooking.brand_color || undefined,
 							attendeeNotes: originalBooking.attendee_notes
 						},
@@ -281,7 +298,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 							hostEmail: originalBooking.host_email,
 							appUrl: env.APP_URL || '',
 							timeFormat,
-							timezone: timezone || 'UTC',
+							timezone: safeTimezone,
 							brandColor: originalBooking.brand_color || undefined,
 							attendeeNotes: originalBooking.attendee_notes
 						},

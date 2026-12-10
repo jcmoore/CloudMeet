@@ -12,6 +12,7 @@ declare global {
 				MICROSOFT_CLIENT_ID?: string;
 				MICROSOFT_CLIENT_SECRET?: string;
 				JWT_SECRET: string;
+				TOKEN_ENCRYPTION_KEY?: string;
 				BASE_URL: string;
 				APP_URL?: string;
 				ADMIN_EMAIL?: string;

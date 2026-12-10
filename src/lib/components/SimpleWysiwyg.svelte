@@ -29,11 +29,19 @@
 		updateValue();
 	}
 
-	// Set initial content only once when editor is mounted
+	// Set sanitized initial content only once when editor is mounted
 	$effect(() => {
 		if (editor && !initialized) {
-			editor.innerHTML = value || '';
+			const initial = value || '';
 			initialized = true;
+			import('isomorphic-dompurify').then(({ default: DOMPurify }) => {
+				if (editor) {
+					editor.innerHTML = DOMPurify.sanitize(initial, {
+						ALLOWED_TAGS: ['b', 'strong', 'i', 'em', 'u', 'ul', 'ol', 'li', 'p', 'br', 'div'],
+						ALLOWED_ATTR: []
+					});
+				}
+			});
 		}
 	});
 </script>
@@ -114,6 +122,7 @@
 		contenteditable="true"
 		oninput={updateValue}
 		onpaste={handlePaste}
+		ondrop={(e) => e.preventDefault()}
 		class="min-h-[120px] p-3 outline-none prose prose-sm max-w-none"
 		data-placeholder={placeholder}
 	></div>

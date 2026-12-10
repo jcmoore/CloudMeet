@@ -9,17 +9,25 @@
 import { json, error, type RequestEvent } from '@sveltejs/kit';
 import { sendReminderEmail, getEmailTemplates, type EmailTemplateType } from '$lib/server/email';
 import { parseUserSettings } from '$lib/server/busy';
+import { timingSafeSecretEqual } from '$lib/server/crypto';
 import { getDb } from '$lib/server/db';
 
-export const GET = async ({ url, platform }: RequestEvent) => {
+export const GET = async ({ request, platform }: RequestEvent) => {
 	const env = platform?.env;
 	if (!env) {
 		throw error(500, 'Platform env not available');
 	}
 
-	// Verify cron secret (optional - for security when exposed to internet)
-	const cronSecret = url.searchParams.get('secret');
-	if (env.CRON_SECRET && cronSecret !== env.CRON_SECRET) {
+	// Fail closed: require CRON_SECRET and authenticate via request headers only
+	if (!env.CRON_SECRET) {
+		throw error(503, 'Cron secret not configured');
+	}
+
+	const authHeader = request.headers.get('authorization');
+	const bearerMatch = authHeader ? /^Bearer\s+(.+)$/i.exec(authHeader.trim()) : null;
+	const providedSecret = bearerMatch?.[1] || request.headers.get('x-cron-secret') || '';
+
+	if (!providedSecret || !(await timingSafeSecretEqual(providedSecret, env.CRON_SECRET))) {
 		throw error(401, 'Unauthorized');
 	}
 
@@ -160,7 +168,7 @@ export const GET = async ({ url, platform }: RequestEvent) => {
 					[err.message || 'Unknown error', email.id]
 				);
 				results.failed++;
-				results.errors.push(`Email ${email.id}: ${err.message}`);
+				results.errors.push(`Email ${email.id}: Failed to send reminder`);
 			}
 		}
 

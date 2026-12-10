@@ -14,25 +14,19 @@ export const GET: RequestHandler = async ({ platform }) => {
 		return json({ ok: false, error: 'Platform env not available' }, { status: 500 });
 	}
 
-	const checks: Record<string, { ok: boolean; detail?: string }> = {};
+	const checks: Record<string, { ok: boolean }> = {};
 
 	const db = getDb(env);
 	if (!db) {
-		checks.database = { ok: false, detail: 'Missing DATABASE_URL' };
+		console.error('Health check: missing DATABASE_URL');
+		checks.database = { ok: false };
 	} else {
 		try {
 			await db.queryOne('SELECT 1 FROM users LIMIT 1');
 			checks.database = { ok: true };
 		} catch (err) {
-			const message = err instanceof Error ? err.message : 'Unknown error';
-			const code = (err as { code?: string })?.code;
-			checks.database = {
-				ok: false,
-				detail:
-					code === '42P01' || message.includes('does not exist')
-						? 'Tables missing: run `npm run db:init` to apply schema.sql'
-						: message
-			};
+			console.error('Health check database failure:', err);
+			checks.database = { ok: false };
 		}
 	}
 
@@ -40,7 +34,8 @@ export const GET: RequestHandler = async ({ platform }) => {
 		await env.KV.get('health-check');
 		checks.kv = { ok: true };
 	} catch (err) {
-		checks.kv = { ok: false, detail: err instanceof Error ? err.message : 'Unknown error' };
+		console.error('Health check KV failure:', err);
+		checks.kv = { ok: false };
 	}
 
 	const missing = ['DATABASE_URL', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'JWT_SECRET', 'APP_URL', 'ADMIN_EMAIL'].filter(
@@ -52,15 +47,11 @@ export const GET: RequestHandler = async ({ platform }) => {
 			const value = (env as unknown as Record<string, string | undefined>)[name];
 			return value && value !== value.trim();
 		});
+	if (missing.length || malformed.length) {
+		console.error('Health check config issue:', { missingCount: missing.length, malformedCount: malformed.length });
+	}
 	checks.config = {
-		ok: missing.length === 0 && malformed.length === 0,
-		detail:
-			[
-				missing.length ? `Missing: ${missing.join(', ')}` : '',
-				malformed.length ? `Whitespace or newline at the start or end of: ${malformed.join(', ')}` : ''
-			]
-				.filter(Boolean)
-				.join('. ') || undefined
+		ok: missing.length === 0 && malformed.length === 0
 	};
 
 	const ok = Object.values(checks).every((c) => c.ok);

@@ -6,6 +6,7 @@ import { getBusyTimes, getValidAccessToken } from './google-calendar';
 import { getOutlookBusyTimes, getValidOutlookAccessToken } from './outlook-calendar';
 import type { TimeSlot } from './slots';
 import { parseGoogleCalendarIds } from './event-overrides';
+import { getTokenEncryptionKey } from './crypto';
 import type { Database } from './db';
 
 export interface BusyEnv {
@@ -13,6 +14,9 @@ export interface BusyEnv {
 	GOOGLE_CLIENT_SECRET: string;
 	MICROSOFT_CLIENT_ID?: string;
 	MICROSOFT_CLIENT_SECRET?: string;
+	KV?: KVNamespace;
+	JWT_SECRET?: string;
+	TOKEN_ENCRYPTION_KEY?: string;
 }
 
 export interface UserCalendarSettings {
@@ -48,10 +52,11 @@ export async function loadBusyTimes(
 ): Promise<TimeSlot[]> {
 	const calendars = eventAvailabilityCalendars || settings.defaultAvailabilityCalendars || 'both';
 	const busy: TimeSlot[] = [];
+	const tokenOpts = { encryptionKey: getTokenEncryptionKey(env), kv: env.KV };
 
 	if (calendars === 'google' || calendars === 'both') {
 		try {
-			const accessToken = await getValidAccessToken(db, userId, env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
+			const accessToken = await getValidAccessToken(db, userId, env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, tokenOpts);
 			// Use selected calendars if configured, otherwise query all
 			// The event type's own selection wins over the global one
 			const googleIds = parseGoogleCalendarIds(eventGoogleCalendarIds) ?? settings.selectedGoogleCalendars;
@@ -63,7 +68,7 @@ export async function loadBusyTimes(
 
 	if ((calendars === 'outlook' || calendars === 'both') && env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET) {
 		try {
-			const token = await getValidOutlookAccessToken(db, userId, env.MICROSOFT_CLIENT_ID, env.MICROSOFT_CLIENT_SECRET);
+			const token = await getValidOutlookAccessToken(db, userId, env.MICROSOFT_CLIENT_ID, env.MICROSOFT_CLIENT_SECRET, tokenOpts);
 			busy.push(...(await getOutlookBusyTimes(token, from, to)));
 		} catch (err) {
 			// The user may not have Outlook connected

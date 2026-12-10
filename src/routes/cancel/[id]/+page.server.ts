@@ -7,7 +7,10 @@ import type { PageServerLoad, Actions } from './$types';
 import { cancelCalendarEvent, getValidAccessToken } from '$lib/server/google-calendar';
 import { sendCancellationEmail, sendAdminCancellationNotification, getEmailTemplates, isEmailEnabled } from '$lib/server/email';
 import { parseUserSettings } from '$lib/server/busy';
+import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { getDb } from '$lib/server/db';
+import { checkRateLimit } from '$lib/server/rate-limit';
+import { MAX_LENGTHS, validateLength } from '$lib/server/validation';
 
 export const load: PageServerLoad = async ({ params, platform }) => {
 	const db = getDb(platform?.env);
@@ -17,21 +20,19 @@ export const load: PageServerLoad = async ({ params, platform }) => {
 
 	const bookingId = params.id;
 
-	// Get booking details
+	// Get public booking details only (omit internal calendar IDs / private emails)
 	const booking = await db.queryOne<{
 		id: string;
 		start_time: string;
 		end_time: string;
 		attendee_name: string;
-		attendee_email: string;
 		status: string;
-		google_event_id: string | null;
 		event_name: string;
 		event_slug: string;
 		host_name: string;
 	}>(
-		`SELECT b.id, b.start_time, b.end_time, b.attendee_name, b.attendee_email,
-		b.status, b.google_event_id, e.name as event_name, e.slug as event_slug, u.name as host_name
+		`SELECT b.id, b.start_time, b.end_time, b.attendee_name,
+		b.status, e.name as event_name, e.slug as event_slug, u.name as host_name
 		FROM bookings b
 		JOIN event_types e ON b.event_type_id = e.id
 		JOIN users u ON b.user_id = u.id
@@ -64,11 +65,24 @@ export const actions: Actions = {
 			return fail(500, { error: 'Database not available' });
 		}
 
+		const rateLimit = await checkRateLimit(env.KV, request, {
+			bucket: 'cancel',
+			limit: 10,
+			windowSeconds: 600
+		});
+		if (!rateLimit.allowed) {
+			return fail(429, { error: 'Too many requests. Please try again later.' });
+		}
+
 		const bookingId = params.id;
 
-		// Get cancellation reason from form
+		// Get and validate cancellation reason length
 		const formData = await request.formData();
 		const reason = formData.get('reason')?.toString().trim() || null;
+		const reasonError = validateLength(reason, 'Reason', MAX_LENGTHS.notes, false);
+		if (reasonError) {
+			return fail(400, { error: reasonError });
+		}
 
 		try {
 			// Get booking and user details
@@ -77,8 +91,9 @@ export const actions: Actions = {
 				user_id: string;
 				google_event_id: string | null;
 				status: string;
+				start_time: string;
 			}>(
-				`SELECT b.id, b.user_id, b.google_event_id, b.status
+				`SELECT b.id, b.user_id, b.google_event_id, b.status, b.start_time
 				FROM bookings b
 				WHERE b.id = $1`,
 				[bookingId]
@@ -92,6 +107,10 @@ export const actions: Actions = {
 				return fail(400, { error: 'Booking already canceled' });
 			}
 
+			if (new Date(booking.start_time) <= new Date()) {
+				return fail(400, { error: 'Past bookings cannot be cancelled' });
+			}
+
 			// Cancel in Google Calendar if event exists
 			if (booking.google_event_id) {
 				try {
@@ -99,7 +118,8 @@ export const actions: Actions = {
 						db,
 						booking.user_id,
 						env.GOOGLE_CLIENT_ID,
-						env.GOOGLE_CLIENT_SECRET
+						env.GOOGLE_CLIENT_SECRET,
+						{ encryptionKey: getTokenEncryptionKey(env), kv: env.KV }
 					);
 					await cancelCalendarEvent(accessToken, booking.google_event_id);
 				} catch (err) {
@@ -226,7 +246,7 @@ export const actions: Actions = {
 		} catch (err: any) {
 			if (err?.status === 303) throw err; // Re-throw redirects
 			console.error('Cancellation error:', err);
-			return fail(500, { error: err?.message || 'Failed to cancel booking' });
+			return fail(500, { error: 'Failed to cancel booking' });
 		}
 	}
 };

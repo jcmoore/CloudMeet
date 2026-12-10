@@ -4,6 +4,12 @@
  */
 
 import type { Database } from './db';
+import { decryptToken, encryptToken, isEncryptedToken } from './crypto';
+
+export interface TokenCacheOptions {
+	encryptionKey?: string;
+	kv?: KVNamespace;
+}
 
 export interface CalendarEvent {
 	id: string;
@@ -210,7 +216,7 @@ export async function updateCalendarEvent(
 	calendarId: string = 'primary'
 ): Promise<CalendarEvent> {
 	const response = await fetch(
-		`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}?sendUpdates=all`,
+		`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}?sendUpdates=all`,
 		{
 			method: 'PATCH',
 			headers: {
@@ -238,7 +244,7 @@ export async function cancelCalendarEvent(
 	calendarId: string = 'primary'
 ): Promise<void> {
 	const response = await fetch(
-		`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${eventId}?sendUpdates=all`,
+		`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}?sendUpdates=all`,
 		{
 			method: 'DELETE',
 			headers: {
@@ -254,15 +260,27 @@ export async function cancelCalendarEvent(
 }
 
 /**
- * Get valid access token (refresh if needed)
+ * Get valid access token (checks encrypted KV cache, decrypts/migrates DB refresh token, persists rotations)
  */
 export async function getValidAccessToken(
 	db: Database,
 	userId: string,
 	clientId: string,
-	clientSecret: string
+	clientSecret: string,
+	opts?: TokenCacheOptions
 ): Promise<string> {
-	// Get user's tokens from database
+	const cacheKey = `access_token:google:${userId}`;
+	if (opts?.kv && opts?.encryptionKey) {
+		try {
+			const cached = await opts.kv.get(cacheKey);
+			if (cached) {
+				return await decryptToken(cached, opts.encryptionKey);
+			}
+		} catch (err) {
+			console.error('Failed to read cached Google access token:', err);
+		}
+	}
+
 	const user = await db.queryOne<{ google_refresh_token: string | null }>(
 		'SELECT google_refresh_token FROM users WHERE id = $1',
 		[userId]
@@ -272,9 +290,45 @@ export async function getValidAccessToken(
 		throw new Error('User not connected to Google Calendar');
 	}
 
-	// Refresh access token to get a fresh one
+	const refreshToken = opts?.encryptionKey
+		? await decryptToken(user.google_refresh_token, opts.encryptionKey)
+		: user.google_refresh_token;
+
+	// Transparently upgrade legacy plaintext refresh token at rest
+	if (opts?.encryptionKey && !isEncryptedToken(user.google_refresh_token)) {
+		try {
+			const encrypted = await encryptToken(refreshToken, opts.encryptionKey);
+			await db.execute('UPDATE users SET google_refresh_token = $1 WHERE id = $2', [
+				encrypted,
+				userId
+			]);
+		} catch (err) {
+			console.error('Failed to migrate Google refresh token encryption:', err);
+		}
+	}
+
 	const { refreshAccessToken } = await import('./auth.js');
-	const tokens = await refreshAccessToken(user.google_refresh_token, clientId, clientSecret);
+	const tokens = await refreshAccessToken(refreshToken, clientId, clientSecret);
+
+	if (tokens.refresh_token && tokens.refresh_token !== refreshToken) {
+		const storedRotated = opts?.encryptionKey
+			? await encryptToken(tokens.refresh_token, opts.encryptionKey)
+			: tokens.refresh_token;
+		await db.execute('UPDATE users SET google_refresh_token = $1 WHERE id = $2', [
+			storedRotated,
+			userId
+		]);
+	}
+
+	if (opts?.kv && opts?.encryptionKey) {
+		try {
+			const ttl = Math.max(60, Math.min(3300, (tokens.expires_in || 3600) - 120));
+			const encryptedAccess = await encryptToken(tokens.access_token, opts.encryptionKey);
+			await opts.kv.put(cacheKey, encryptedAccess, { expirationTtl: ttl });
+		} catch (err) {
+			console.error('Failed to cache Google access token:', err);
+		}
+	}
 
 	return tokens.access_token;
 }

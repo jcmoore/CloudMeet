@@ -50,6 +50,7 @@
 						<a
 							href="/{eventType.slug}"
 							target="_blank"
+							rel="noopener noreferrer"
 							class="text-sm text-blue-600 hover:text-blue-700"
 						>
 							View Page
