@@ -16,7 +16,7 @@ import { generateBaseEmail } from './base';
  * Generate HTML email for cancellation
  */
 export function generateCancellationEmail(data: BookingEmailData): string {
-	const { formatDate, formatTime } = createEmailFormatters(data.timeFormat, data.timezone);
+	const { formatDate, formatTimeRange } = createEmailFormatters(data.timeFormat, data.timezone);
 	const brandColor = sanitizeBrandColor(data.brandColor);
 
 	const headerContent = `
@@ -54,7 +54,7 @@ export function generateCancellationEmail(data: BookingEmailData): string {
 					</div>
 					<div style="margin-bottom: 12px;">
 						<div style="color: #6b7280; font-size: 14px; margin-bottom: 4px;">Originally Scheduled</div>
-						<div style="color: #111827; font-size: 16px; font-weight: 500;">${escapeHtml(formatDate(data.startTime))} at ${escapeHtml(formatTime(data.startTime))}</div>
+						<div style="color: #111827; font-size: 16px; font-weight: 500;">${escapeHtml(formatDate(data.startTime))} at ${escapeHtml(formatTimeRange(data.startTime, data.endTime))}</div>
 					</div>
 				</td>
 			</tr>
@@ -76,7 +76,7 @@ export function generateCancellationEmail(data: BookingEmailData): string {
  * Generate admin cancellation notification email
  */
 export function generateAdminCancellationEmail(data: BookingEmailData): string {
-	const { formatDate, formatTime } = createEmailFormatters(data.timeFormat, data.timezone);
+	const { formatDate, formatTimeRange } = createEmailFormatters(data.timeFormat, data.timezone);
 
 	const customMessageSection = data.customMessage ? `
 		<table role="presentation" style="width: 100%; border-collapse: collapse; background-color: #f9fafb; border-radius: 8px; border: 1px solid #e5e7eb; margin-bottom: 30px;">
@@ -115,7 +115,7 @@ export function generateAdminCancellationEmail(data: BookingEmailData): string {
 					<div style="margin-bottom: 12px;">
 						<div style="color: #991b1b; font-size: 14px; margin-bottom: 4px;">Was scheduled for</div>
 						<div style="color: #111827; font-size: 16px; font-weight: 500;">${escapeHtml(formatDate(data.startTime))}</div>
-						<div style="color: #6b7280; font-size: 14px;">${escapeHtml(formatTime(data.startTime))} - ${escapeHtml(formatTime(data.endTime))}</div>
+						<div style="color: #6b7280; font-size: 14px;">${escapeHtml(formatTimeRange(data.startTime, data.endTime))}</div>
 					</div>
 				</td>
 			</tr>
@@ -129,7 +129,7 @@ export function generateAdminCancellationEmail(data: BookingEmailData): string {
 		headerGradient: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
 		headerContent,
 		bodyContent,
-		footerContent: 'Powered by',
+		footerContent: `This is an automated notification for ${escapeHtml(data.hostName)}.`,
 		hostName: data.hostName
 	});
 }

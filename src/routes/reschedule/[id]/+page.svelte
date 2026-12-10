@@ -162,13 +162,13 @@
 	class="min-h-screen bg-gray-100 dark:bg-gray-950 flex flex-col items-center justify-center p-4 relative transition-colors"
 	style="--brand-color: {brandColor}; --brand-light: {colors.light}; --brand-lighter: {colors.lighter}; --brand-dark: {colors.dark}; --brand-rgb: {colors.rgb.r}, {colors.rgb.g}, {colors.rgb.b};"
 >
-	<div class="fixed top-4 right-4 z-30">
+	<div class="w-full {rescheduleStatus === 'success' ? 'max-w-md' : selectedDate ? 'max-w-[920px]' : 'max-w-[680px]'} flex justify-end mb-3">
 		<ThemeToggle />
 	</div>
 
 	{#if rescheduleStatus === 'success'}
 		<!-- Success Screen -->
-		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg p-8 max-w-md w-full">
+		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg p-5 sm:p-8 max-w-md w-full">
 			<div class="text-center">
 				<div class="w-20 h-20 bg-green-100 dark:bg-green-900/40 rounded-full flex items-center justify-center mx-auto mb-6">
 					<svg class="w-10 h-10 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -206,17 +206,17 @@
 		<Footer class="mt-6" />
 	{:else}
 		<!-- Reschedule Form - matching main booking page layout -->
-		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg overflow-hidden flex transition-all duration-300 ease-in-out" style="width: {selectedDate ? '920px' : '650px'}">
+		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg overflow-hidden flex flex-col lg:flex-row transition-all duration-300 ease-in-out w-full {selectedDate ? 'max-w-[920px]' : 'max-w-[680px]'}">
 			<!-- Left Sidebar -->
-			<div class="w-72 border-r border-gray-200 dark:border-gray-800 flex flex-col flex-shrink-0">
+			<div class="w-full lg:w-72 border-b lg:border-b-0 lg:border-r border-gray-200 dark:border-gray-800 flex flex-col flex-shrink-0">
 				{#if data.booking.coverImage}
-					<div class="p-6 pb-4 flex justify-center">
-						<img src={data.booking.coverImage} alt="" class="max-h-16 w-auto object-contain" />
+					<div class="p-5 lg:p-6 pb-4 flex justify-center">
+						<img src={data.booking.coverImage} alt="" class="max-h-12 lg:max-h-16 w-auto object-contain" />
 					</div>
-					<div class="border-b border-gray-200 dark:border-gray-800 mx-6"></div>
+					<div class="border-b border-gray-200 dark:border-gray-800 mx-5 lg:mx-6"></div>
 				{/if}
 
-				<div class="flex-1 p-6">
+				<div class="flex-1 p-5 lg:p-6">
 					<div class="mb-6">
 						{#if data.booking.profileImage}
 							<img src={data.booking.profileImage} alt={data.booking.hostName} class="w-12 h-12 rounded-full object-cover mb-3" />
@@ -267,16 +267,16 @@
 			</div>
 
 			<!-- Main Content -->
-			<div class="flex-1 p-6">
+			<div class="flex-1 p-4 sm:p-6">
 				{#if rescheduleError}
 					<div class="bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-800 dark:text-red-200 rounded-lg p-4 mb-6 max-w-2xl">
 						{rescheduleError}
 					</div>
 				{/if}
 
-				<div class="flex items-stretch">
-					<div class="w-80">
-						<h2 class="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-6">Select a New Date & Time</h2>
+				<div class="flex flex-col md:flex-row md:items-stretch">
+					<div class="w-full md:w-80">
+						<h2 class="text-lg sm:text-xl font-semibold text-gray-900 dark:text-gray-100 mb-4 sm:mb-6">Select a New Date & Time</h2>
 
 						<BookingCalendar
 							{currentMonth}
@@ -285,6 +285,7 @@
 							{brandColor}
 							brandLighter={colors.lighter}
 							brandDark={colors.dark}
+							loading={loadingAvailability}
 							onDateSelect={handleDateSelect}
 							onPrevMonth={prevMonth}
 							onNextMonth={nextMonth}
@@ -296,7 +297,7 @@
 							<button
 								type="button"
 								onclick={() => showTimezoneDropdown = !showTimezoneDropdown}
-								class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition"
+								class="min-h-[44px] flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition"
 							>
 								<svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
@@ -318,7 +319,7 @@
 					</div>
 
 					{#if selectedDate}
-						<div class="w-52 ml-6 border-l border-gray-200 dark:border-gray-800 pl-6 flex flex-col" style="max-height: 400px;">
+						<div class="w-full md:w-56 md:ml-6 border-t md:border-t-0 md:border-l border-gray-200 dark:border-gray-800 pt-5 md:pt-0 md:pl-6 mt-5 md:mt-0 flex flex-col max-h-72 md:max-h-[400px]">
 							<h3 class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-4 flex-shrink-0">
 								{formatSelectedDate(selectedDate).split(',')[0]}
 							</h3>
@@ -329,17 +330,17 @@
 							{:else if availableSlots.length === 0}
 								<p class="text-sm text-gray-500 dark:text-gray-400 py-4">No available times</p>
 							{:else}
-								<div class="space-y-2 overflow-y-auto flex-1 pr-2 pb-2 scrollbar-thin">
+								<div class="grid grid-cols-2 md:grid-cols-1 gap-2 overflow-y-auto flex-1 pr-1 md:pr-2 pb-2 scrollbar-thin">
 									{#each availableSlots as slot}
 										{#if selectedSlot === slot}
-											<button type="button" class="w-full py-2.5 px-3 border-2 border-gray-900 dark:border-gray-600 bg-gray-900 dark:bg-gray-700 text-white rounded-lg text-sm font-semibold">
+											<button type="button" class="w-full min-h-[44px] py-2.5 px-3 border-2 border-gray-900 dark:border-gray-600 bg-gray-900 dark:bg-gray-700 text-white rounded-lg text-sm font-semibold">
 												{formatTime(slot.start)}
 											</button>
 										{:else}
 											<button
 												type="button"
 												onclick={() => selectSlot(slot)}
-												class="w-full py-2.5 px-3 border-2 rounded-lg text-sm font-semibold transition brand-outline-btn"
+												class="w-full min-h-[44px] py-2.5 px-3 border-2 rounded-lg text-sm font-semibold transition brand-outline-btn"
 											>
 												{formatTime(slot.start)}
 											</button>
@@ -353,11 +354,11 @@
 
 				<!-- Reschedule button -->
 				{#if selectedSlot}
-					<div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-800">
+					<div class="sticky bottom-0 z-10 bg-white/95 dark:bg-gray-900/95 backdrop-blur pt-4 pb-2 -mx-4 px-4 sm:static sm:bg-transparent sm:dark:bg-transparent sm:backdrop-blur-none sm:mx-0 sm:px-0 sm:pt-6 sm:pb-0 mt-6 border-t border-gray-200 dark:border-gray-800">
 						<button
 							onclick={handleReschedule}
 							disabled={rescheduleStatus === 'submitting'}
-							class="w-full py-3 px-6 text-white rounded-full font-semibold transition disabled:opacity-50"
+							class="w-full min-h-[48px] py-3 px-6 text-white rounded-full font-semibold transition disabled:opacity-50 shadow-md sm:shadow-none"
 							style="background-color: var(--brand-color)"
 						>
 							{rescheduleStatus === 'submitting' ? 'Rescheduling...' : 'Confirm Reschedule'}

@@ -8,6 +8,7 @@ import { isValidTimezone, sanitizeHeaderValue } from '../validation';
 export interface EmailFormatters {
 	formatDate: (date: Date) => string;
 	formatTime: (date: Date) => string;
+	formatTimeRange: (start: Date, end: Date) => string;
 	formatDateTime: (date: Date) => string;
 }
 
@@ -16,6 +17,7 @@ export interface EmailFormatters {
  */
 export function createEmailFormatters(timeFormat: '12h' | '24h' = '12h', timezone?: string): EmailFormatters {
 	const safeTimeZone = isValidTimezone(timezone) ? timezone : 'UTC';
+	const hour12 = timeFormat === '12h';
 
 	const formatDate = (date: Date): string => {
 		return new Intl.DateTimeFormat('en-US', {
@@ -31,10 +33,20 @@ export function createEmailFormatters(timeFormat: '12h' | '24h' = '12h', timezon
 		return new Intl.DateTimeFormat('en-US', {
 			hour: 'numeric',
 			minute: '2-digit',
-			hour12: timeFormat === '12h',
+			hour12,
 			timeZoneName: 'short',
 			timeZone: safeTimeZone
 		}).format(date);
+	};
+
+	const formatTimeRange = (start: Date, end: Date): string => {
+		const startStr = new Intl.DateTimeFormat('en-US', {
+			hour: 'numeric',
+			minute: '2-digit',
+			hour12,
+			timeZone: safeTimeZone
+		}).format(start);
+		return `${startStr} - ${formatTime(end)}`;
 	};
 
 	const formatDateTime = (date: Date): string => {
@@ -45,24 +57,28 @@ export function createEmailFormatters(timeFormat: '12h' | '24h' = '12h', timezon
 			day: 'numeric',
 			hour: 'numeric',
 			minute: '2-digit',
-			hour12: timeFormat === '12h',
+			hour12,
 			timeZoneName: 'short',
 			timeZone: safeTimeZone
 		}).format(date);
 	};
 
-	return { formatDate, formatTime, formatDateTime };
+	return { formatDate, formatTime, formatTimeRange, formatDateTime };
 }
 
 /**
  * Replace template variables in subject
  */
 export function replaceSubjectVariables(subject: string, data: BookingEmailData): string {
+	const safeTimeZone = isValidTimezone(data.timezone) ? data.timezone : 'UTC';
+	const hour12 = (data.timeFormat ?? '12h') === '12h';
+
 	const formatDate = (date: Date) => {
 		return new Intl.DateTimeFormat('en-US', {
 			weekday: 'short',
 			month: 'short',
-			day: 'numeric'
+			day: 'numeric',
+			timeZone: safeTimeZone
 		}).format(date);
 	};
 
@@ -70,7 +86,9 @@ export function replaceSubjectVariables(subject: string, data: BookingEmailData)
 		return new Intl.DateTimeFormat('en-US', {
 			hour: 'numeric',
 			minute: '2-digit',
-			hour12: true
+			hour12,
+			timeZoneName: 'short',
+			timeZone: safeTimeZone
 		}).format(date);
 	};
 

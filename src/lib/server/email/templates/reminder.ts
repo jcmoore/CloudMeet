@@ -25,7 +25,7 @@ const URGENCY_COLORS: Record<ReminderType, { bg: string; text: string; gradient:
  * Generate HTML email for reminders
  */
 export function generateReminderEmail(data: BookingEmailData, reminderType: ReminderType): string {
-	const { formatDate, formatTime } = createEmailFormatters(data.timeFormat, data.timezone);
+	const { formatDate, formatTimeRange } = createEmailFormatters(data.timeFormat, data.timezone);
 	const brandColor = sanitizeBrandColor(data.brandColor);
 
 	const cancelUrl = `${data.appUrl}/cancel/${encodeURIComponent(data.bookingId)}`;
@@ -65,7 +65,7 @@ export function generateReminderEmail(data: BookingEmailData, reminderType: Remi
 				<td style="padding: 24px;">
 					<div style="color: ${colors.text}; font-size: 14px; margin-bottom: 8px; font-weight: 600;">${escapeHtml(data.eventName)}</div>
 					<div style="color: ${colors.text}; font-size: 20px; font-weight: 700;">${escapeHtml(formatDate(data.startTime))}</div>
-					<div style="color: ${colors.text}; font-size: 18px; margin-top: 4px;">${escapeHtml(formatTime(data.startTime))} - ${escapeHtml(formatTime(data.endTime))}</div>
+					<div style="color: ${colors.text}; font-size: 18px; margin-top: 4px;">${escapeHtml(formatTimeRange(data.startTime, data.endTime))}</div>
 				</td>
 			</tr>
 		</table>

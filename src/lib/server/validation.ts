@@ -151,7 +151,7 @@ export function sanitizeBrandColor(
 /**
  * Validate whether a string is a recognized IANA time zone.
  */
-export function isValidTimezone(tz: string | null | undefined): boolean {
+export function isValidTimezone(tz: string | null | undefined): tz is string {
 	if (!tz || typeof tz !== 'string' || tz.length > 100) return false;
 	try {
 		new Intl.DateTimeFormat('en-US', { timeZone: tz });

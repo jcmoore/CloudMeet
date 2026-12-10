@@ -11,7 +11,7 @@ import { generateBaseEmail, generateAttendeeNotesCard, generateActionButton } fr
  * Generate HTML email for admin notification (new booking)
  */
 export function generateAdminNotificationEmail(data: BookingEmailData): string {
-	const { formatDate, formatTime } = createEmailFormatters(data.timeFormat, data.timezone);
+	const { formatDate, formatTimeRange } = createEmailFormatters(data.timeFormat, data.timezone);
 	const brandColor = sanitizeBrandColor(data.brandColor);
 
 	const headerContent = `
@@ -53,7 +53,7 @@ export function generateAdminNotificationEmail(data: BookingEmailData): string {
 
 					<div>
 						<div style="color: #6b7280; font-size: 14px; margin-bottom: 4px;">Time</div>
-						<div style="color: #111827; font-size: 16px; font-weight: 500;">${escapeHtml(formatTime(data.startTime))} - ${escapeHtml(formatTime(data.endTime))}</div>
+						<div style="color: #111827; font-size: 16px; font-weight: 500;">${escapeHtml(formatTimeRange(data.startTime, data.endTime))}</div>
 					</div>
 				</td>
 			</tr>
@@ -68,7 +68,7 @@ export function generateAdminNotificationEmail(data: BookingEmailData): string {
 		headerGradient: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)',
 		headerContent,
 		bodyContent,
-		footerContent: 'Powered by',
+		footerContent: `This is an automated notification for ${escapeHtml(data.hostName)}.`,
 		hostName: data.hostName
 	});
 }

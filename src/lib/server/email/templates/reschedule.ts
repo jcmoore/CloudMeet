@@ -2,16 +2,21 @@
  * Reschedule email templates
  */
 
-import type { RescheduleEmailData } from '../types';
+import type { RescheduleEmailData, RescheduleProposalEmailData } from '../types';
 import { createEmailFormatters } from '../formatters';
-import { escapeHtml, escapeHtmlWithBreaks, sanitizeBrandColor } from '../../validation';
+import {
+	escapeHtml,
+	escapeHtmlWithBreaks,
+	sanitizeBrandColor,
+	sanitizeSafeUrl
+} from '../../validation';
 import { generateBaseEmail, generateActionButton, generateManagementLinks, generateYourMessageCard, generateAttendeeNotesCard } from './base';
 
 /**
  * Generate HTML email for reschedule
  */
 export function generateRescheduleEmail(data: RescheduleEmailData): string {
-	const { formatDate, formatTime } = createEmailFormatters(data.timeFormat, data.timezone);
+	const { formatDate, formatTimeRange } = createEmailFormatters(data.timeFormat, data.timezone);
 	const brandColor = sanitizeBrandColor(data.brandColor);
 
 	const cancelUrl = `${data.appUrl}/cancel/${encodeURIComponent(data.bookingId)}`;
@@ -54,7 +59,7 @@ export function generateRescheduleEmail(data: RescheduleEmailData): string {
 			<tr>
 				<td style="padding: 16px;">
 					<div style="color: #991b1b; font-size: 12px; font-weight: 600; text-transform: uppercase; margin-bottom: 8px;">Previous Time</div>
-					<div style="color: #991b1b; font-size: 16px; text-decoration: line-through;">${escapeHtml(formatDate(data.oldStartTime))} at ${escapeHtml(formatTime(data.oldStartTime))}</div>
+					<div style="color: #991b1b; font-size: 16px; text-decoration: line-through;">${escapeHtml(formatDate(data.oldStartTime))} at ${escapeHtml(formatTimeRange(data.oldStartTime, data.oldEndTime))}</div>
 				</td>
 			</tr>
 		</table>
@@ -64,7 +69,7 @@ export function generateRescheduleEmail(data: RescheduleEmailData): string {
 			<tr>
 				<td style="padding: 16px;">
 					<div style="color: #166534; font-size: 12px; font-weight: 600; text-transform: uppercase; margin-bottom: 8px;">New Time</div>
-					<div style="color: #166534; font-size: 16px; font-weight: 600;">${escapeHtml(formatDate(data.startTime))} at ${escapeHtml(formatTime(data.startTime))}</div>
+					<div style="color: #166534; font-size: 16px; font-weight: 600;">${escapeHtml(formatDate(data.startTime))} at ${escapeHtml(formatTimeRange(data.startTime, data.endTime))}</div>
 				</td>
 			</tr>
 		</table>
@@ -84,10 +89,88 @@ export function generateRescheduleEmail(data: RescheduleEmailData): string {
 }
 
 /**
+ * Generate HTML email for host-initiated reschedule proposal
+ */
+export function generateRescheduleProposalEmail(data: RescheduleProposalEmailData): string {
+	const { formatDate, formatTimeRange } = createEmailFormatters(data.timeFormat, data.timezone);
+	const safeColor = sanitizeBrandColor(data.brandColor);
+	const safeResponseUrl = sanitizeSafeUrl(data.responseUrl) || '';
+
+	const headerContent = `
+		<h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700;">Reschedule Request</h1>
+	`;
+
+	const customMessageSection = data.message ? `
+		<div style="margin: 0 0 24px; padding: 16px; background-color: #f9fafb; border-radius: 8px; border-left: 4px solid #f59e0b;">
+			<p style="margin: 0; color: #4b5563; font-size: 15px; line-height: 22px;">${escapeHtmlWithBreaks(data.message)}</p>
+		</div>
+	` : '';
+
+	const actionButtons = safeResponseUrl ? `
+		<table role="presentation" style="width: 100%; border-collapse: collapse; margin-bottom: 24px;">
+			<tr>
+				<td align="center">
+					<a href="${escapeHtml(safeResponseUrl)}?action=accept" style="display: inline-block; padding: 14px 24px; background-color: #10b981; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; margin: 6px 8px;">Accept New Time</a>
+					<a href="${escapeHtml(safeResponseUrl)}?action=decline" style="display: inline-block; padding: 14px 24px; background-color: #ef4444; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; margin: 6px 8px;">Decline</a>
+				</td>
+			</tr>
+		</table>
+
+		<p style="margin: 0; color: #6b7280; font-size: 14px; line-height: 20px; text-align: center;">
+			Or <a href="${escapeHtml(safeResponseUrl)}?action=counter" style="color: ${safeColor}; text-decoration: none;">propose a different time</a>
+		</p>
+	` : '';
+
+	const bodyContent = `
+		<p style="margin: 0 0 20px; color: #4b5563; font-size: 16px; line-height: 24px;">
+			Hi <strong>${escapeHtml(data.attendeeName)}</strong>,
+		</p>
+		<p style="margin: 0 0 24px; color: #4b5563; font-size: 16px; line-height: 24px;">
+			<strong>${escapeHtml(data.hostName)}</strong> would like to reschedule your meeting (<strong>${escapeHtml(data.eventName)}</strong>).
+		</p>
+
+		${customMessageSection}
+
+		<!-- Original time -->
+		<table role="presentation" style="width: 100%; border-collapse: collapse; background-color: #fef2f2; border-radius: 8px; border: 1px solid #fecaca; margin-bottom: 16px;">
+			<tr>
+				<td style="padding: 16px;">
+					<div style="color: #991b1b; font-size: 12px; font-weight: 600; margin-bottom: 8px; text-transform: uppercase;">Original Time</div>
+					<div style="color: #111827; font-size: 15px; font-weight: 500; text-decoration: line-through;">${escapeHtml(formatDate(data.oldStartTime))}</div>
+					<div style="color: #6b7280; font-size: 14px; text-decoration: line-through;">${escapeHtml(formatTimeRange(data.oldStartTime, data.oldEndTime))}</div>
+				</td>
+			</tr>
+		</table>
+
+		<!-- Proposed time -->
+		<table role="presentation" style="width: 100%; border-collapse: collapse; background-color: #f0fdf4; border-radius: 8px; border: 1px solid #bbf7d0; margin-bottom: 30px;">
+			<tr>
+				<td style="padding: 16px;">
+					<div style="color: #166534; font-size: 12px; font-weight: 600; margin-bottom: 8px; text-transform: uppercase;">Proposed Time</div>
+					<div style="color: #111827; font-size: 15px; font-weight: 500;">${escapeHtml(formatDate(data.newStartTime))}</div>
+					<div style="color: #6b7280; font-size: 14px;">${escapeHtml(formatTimeRange(data.newStartTime, data.newEndTime))}</div>
+				</td>
+			</tr>
+		</table>
+
+		${actionButtons}
+	`;
+
+	return generateBaseEmail({
+		title: 'Reschedule Request',
+		headerGradient: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+		headerContent,
+		bodyContent,
+		footerContent: `This reschedule request was sent by ${escapeHtml(data.hostName)}.`,
+		hostName: data.hostName
+	});
+}
+
+/**
  * Generate admin reschedule notification email
  */
 export function generateAdminRescheduleEmail(data: RescheduleEmailData): string {
-	const { formatDate, formatTime } = createEmailFormatters(data.timeFormat, data.timezone);
+	const { formatDate, formatTimeRange } = createEmailFormatters(data.timeFormat, data.timezone);
 	const brandColor = sanitizeBrandColor(data.brandColor);
 
 	const headerContent = `
@@ -127,25 +210,24 @@ export function generateAdminRescheduleEmail(data: RescheduleEmailData): string 
 
 		${attendeeNotesSection}
 
-		<!-- Time Change -->
-		<table role="presentation" style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
+		<!-- Old Time -->
+		<table role="presentation" style="width: 100%; border-collapse: collapse; background-color: #fef2f2; border-radius: 8px; border: 1px solid #fecaca; margin-bottom: 16px;">
 			<tr>
-				<td style="width: 48%; vertical-align: top;">
-					<div style="background-color: #fef2f2; border-radius: 8px; padding: 16px; border: 1px solid #fecaca;">
-						<div style="color: #991b1b; font-size: 12px; font-weight: 600; margin-bottom: 8px; text-transform: uppercase;">Old Time</div>
-						<div style="color: #111827; font-size: 15px; font-weight: 500; text-decoration: line-through;">${escapeHtml(formatDate(data.oldStartTime))}</div>
-						<div style="color: #6b7280; font-size: 14px; text-decoration: line-through;">${escapeHtml(formatTime(data.oldStartTime))} - ${escapeHtml(formatTime(data.oldEndTime))}</div>
-					</div>
+				<td style="padding: 16px;">
+					<div style="color: #991b1b; font-size: 12px; font-weight: 600; margin-bottom: 8px; text-transform: uppercase;">Old Time</div>
+					<div style="color: #111827; font-size: 15px; font-weight: 500; text-decoration: line-through;">${escapeHtml(formatDate(data.oldStartTime))}</div>
+					<div style="color: #6b7280; font-size: 14px; text-decoration: line-through;">${escapeHtml(formatTimeRange(data.oldStartTime, data.oldEndTime))}</div>
 				</td>
-				<td style="width: 4%; text-align: center; vertical-align: middle;">
-					<span style="color: #9ca3af; font-size: 20px;">→</span>
-				</td>
-				<td style="width: 48%; vertical-align: top;">
-					<div style="background-color: #f0fdf4; border-radius: 8px; padding: 16px; border: 1px solid #bbf7d0;">
-						<div style="color: #166534; font-size: 12px; font-weight: 600; margin-bottom: 8px; text-transform: uppercase;">New Time</div>
-						<div style="color: #111827; font-size: 15px; font-weight: 500;">${escapeHtml(formatDate(data.startTime))}</div>
-						<div style="color: #6b7280; font-size: 14px;">${escapeHtml(formatTime(data.startTime))} - ${escapeHtml(formatTime(data.endTime))}</div>
-					</div>
+			</tr>
+		</table>
+
+		<!-- New Time -->
+		<table role="presentation" style="width: 100%; border-collapse: collapse; background-color: #f0fdf4; border-radius: 8px; border: 1px solid #bbf7d0; margin-bottom: 30px;">
+			<tr>
+				<td style="padding: 16px;">
+					<div style="color: #166534; font-size: 12px; font-weight: 600; margin-bottom: 8px; text-transform: uppercase;">New Time</div>
+					<div style="color: #111827; font-size: 15px; font-weight: 500;">${escapeHtml(formatDate(data.startTime))}</div>
+					<div style="color: #6b7280; font-size: 14px;">${escapeHtml(formatTimeRange(data.startTime, data.endTime))}</div>
 				</td>
 			</tr>
 		</table>
@@ -158,7 +240,7 @@ export function generateAdminRescheduleEmail(data: RescheduleEmailData): string 
 		headerGradient: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
 		headerContent,
 		bodyContent,
-		footerContent: 'Powered by',
+		footerContent: `This is an automated notification for ${escapeHtml(data.hostName)}.`,
 		hostName: data.hostName
 	});
 }

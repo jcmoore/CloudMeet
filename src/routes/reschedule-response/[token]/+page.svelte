@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import type { PageData, ActionData } from './$types';
 	import Footer from '$lib/components/Footer.svelte';
 	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
-	const success = $derived($page.url.searchParams.get('success'));
+	const success = $derived(page.url.searchParams.get('success'));
 	const action = $derived(data.action);
 
 	const brandColor = data.proposal?.brand_color || '#3b82f6';
@@ -21,7 +21,8 @@
 			day: 'numeric',
 			hour: 'numeric',
 			minute: '2-digit',
-			hour12: true
+			hour12: true,
+			timeZoneName: 'short'
 		}).format(date);
 	}
 
@@ -39,7 +40,8 @@
 		return new Intl.DateTimeFormat('en-US', {
 			hour: 'numeric',
 			minute: '2-digit',
-			hour12: true
+			hour12: true,
+			timeZoneName: 'short'
 		}).format(date);
 	}
 </script>
@@ -54,7 +56,7 @@
 	</div>
 	{#if success === 'accepted'}
 		<!-- Accepted Success -->
-		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
+		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg p-5 sm:p-8 max-w-md w-full text-center">
 			<div class="w-20 h-20 bg-green-100 dark:bg-green-900/40 rounded-full flex items-center justify-center mx-auto mb-6">
 				<svg class="w-10 h-10 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
@@ -71,7 +73,7 @@
 		</div>
 	{:else if success === 'declined'}
 		<!-- Declined Success -->
-		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
+		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg p-5 sm:p-8 max-w-md w-full text-center">
 			<div class="w-20 h-20 bg-red-100 dark:bg-red-900/40 rounded-full flex items-center justify-center mx-auto mb-6">
 				<svg class="w-10 h-10 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
@@ -91,7 +93,7 @@
 		</div>
 	{:else if data.alreadyResponded}
 		<!-- Already Responded -->
-		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
+		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg p-5 sm:p-8 max-w-md w-full text-center">
 			<div class="w-20 h-20 bg-yellow-100 dark:bg-yellow-900/40 rounded-full flex items-center justify-center mx-auto mb-6">
 				<svg class="w-10 h-10 text-yellow-600 dark:text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
@@ -104,7 +106,7 @@
 		</div>
 	{:else if action === 'counter'}
 		<!-- Counter Propose - Redirect to reschedule page -->
-		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg p-8 max-w-md w-full text-center">
+		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg p-5 sm:p-8 max-w-md w-full text-center">
 			<h1 class="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-4">Propose Different Time</h1>
 			<p class="text-gray-600 dark:text-gray-400 mb-6">
 				You'll be redirected to choose a different time for your meeting.
@@ -119,11 +121,21 @@
 		</div>
 	{:else}
 		<!-- Response Form -->
-		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg p-8 max-w-lg w-full">
+		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg p-5 sm:p-8 max-w-lg w-full">
 			<h1 class="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-2 text-center">Reschedule Request</h1>
 			<p class="text-gray-600 dark:text-gray-400 mb-6 text-center">
 				<strong class="text-gray-900 dark:text-gray-100">{data.proposal?.host_name}</strong> would like to reschedule your meeting.
 			</p>
+
+			{#if action === 'accept'}
+				<div class="bg-green-50 dark:bg-green-950/50 border border-green-200 dark:border-green-800 text-green-800 dark:text-green-200 rounded-lg p-3.5 mb-5 text-sm text-center">
+					Click <strong>Accept New Time</strong> below to confirm the new meeting time.
+				</div>
+			{:else if action === 'decline'}
+				<div class="bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 rounded-lg p-3.5 mb-5 text-sm text-center">
+					Click <strong>Decline & Cancel Meeting</strong> below if you cannot make the proposed time.
+				</div>
+			{/if}
 
 			{#if form?.error}
 				<div class="bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 rounded-lg p-4 mb-6">

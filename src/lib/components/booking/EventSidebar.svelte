@@ -56,15 +56,15 @@
 	const meetingLabel = eventType?.invite_calendar === 'outlook' ? 'Microsoft Teams' : 'Google Meet';
 </script>
 
-<div class="w-72 border-r border-gray-200 dark:border-gray-800 flex flex-col flex-shrink-0">
+<div class="w-full lg:w-72 border-b lg:border-b-0 lg:border-r border-gray-200 dark:border-gray-800 flex flex-col flex-shrink-0">
 	{#if eventType?.cover_image}
-		<div class="p-6 pb-4 flex justify-center">
+		<div class="p-5 lg:p-6 pb-4 flex justify-center">
 			<img src={eventType.cover_image} alt="" class="max-h-16 w-auto object-contain" />
 		</div>
-		<div class="border-b border-gray-200 dark:border-gray-800 mx-6"></div>
+		<div class="border-b border-gray-200 dark:border-gray-800 mx-5 lg:mx-6"></div>
 	{/if}
 
-	<div class="flex-1 p-6">
+	<div class="flex-1 p-5 lg:p-6">
 		<div class="mb-6">
 			{#if user?.profileImage}
 				<img src={user.profileImage} alt={user.name} class="w-12 h-12 rounded-full object-cover mb-3" />

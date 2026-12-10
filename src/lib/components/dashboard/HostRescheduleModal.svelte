@@ -154,7 +154,7 @@
 	>
 		<div class="bg-white dark:bg-gray-900 rounded-xl shadow-xl border border-transparent dark:border-gray-800 max-w-2xl w-full max-h-[90vh] overflow-y-auto scrollbar-thin">
 			<!-- Header -->
-			<div class="p-6 border-b border-gray-200 dark:border-gray-800">
+			<div class="p-4 sm:p-6 border-b border-gray-200 dark:border-gray-800">
 				<div class="flex justify-between items-start">
 					<div>
 						<h2 class="text-xl font-semibold text-gray-900 dark:text-gray-100">Propose New Time</h2>
@@ -175,14 +175,14 @@
 			</div>
 
 			<!-- Body -->
-			<div class="p-6">
+			<div class="p-4 sm:p-6">
 				{#if error}
 					<div class="mb-4 p-3 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-300 text-sm">
 						{error}
 					</div>
 				{/if}
 
-				<div class="flex gap-6">
+				<div class="flex flex-col sm:flex-row gap-6">
 					<!-- Calendar -->
 					<div class="flex-1">
 						<div class="flex items-center justify-between mb-4">
@@ -277,7 +277,7 @@
 			</div>
 
 			<!-- Footer -->
-			<div class="p-6 border-t border-gray-200 dark:border-gray-800 flex gap-3 justify-end">
+			<div class="p-4 sm:p-6 border-t border-gray-200 dark:border-gray-800 flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
 				<button
 					type="button"
 					onclick={onClose}

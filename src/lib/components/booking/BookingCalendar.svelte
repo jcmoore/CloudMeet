@@ -8,6 +8,7 @@
 		brandColor: string;
 		brandLighter: string;
 		brandDark: string;
+		loading?: boolean;
 		onDateSelect: (dateStr: string) => void;
 		onPrevMonth: () => void;
 		onNextMonth: () => void;
@@ -20,6 +21,7 @@
 		brandColor,
 		brandLighter,
 		brandDark,
+		loading = false,
 		onDateSelect,
 		onPrevMonth,
 		onNextMonth
@@ -80,14 +82,23 @@
 
 <div>
 	<div class="flex items-center justify-between mb-4">
-		<h3 class="text-lg font-medium text-gray-900 dark:text-gray-100">{formatMonthYear(currentMonth)}</h3>
+		<div class="flex items-center gap-2">
+			<h3 class="text-lg font-medium text-gray-900 dark:text-gray-100">{formatMonthYear(currentMonth)}</h3>
+			{#if loading}
+				<div
+					class="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin"
+					style="border-color: {brandColor}; border-top-color: transparent"
+					aria-label="Loading availability"
+				></div>
+			{/if}
+		</div>
 		<div class="flex gap-2">
-			<button onclick={onPrevMonth} class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition" aria-label="Previous month">
+			<button onclick={onPrevMonth} class="min-w-[40px] min-h-[40px] flex items-center justify-center p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition" aria-label="Previous month">
 				<svg class="w-5 h-5 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
 				</svg>
 			</button>
-			<button onclick={onNextMonth} class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition" aria-label="Next month">
+			<button onclick={onNextMonth} class="min-w-[40px] min-h-[40px] flex items-center justify-center p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition" aria-label="Next month">
 				<svg class="w-5 h-5 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
 				</svg>
@@ -110,7 +121,8 @@
 				type="button"
 				onclick={() => isClickable && onDateSelect(day.dateStr)}
 				disabled={!isClickable}
-				class="aspect-square flex items-center justify-center text-sm rounded-full transition relative
+				aria-label={day.date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
+				class="aspect-square min-h-[40px] sm:min-h-[44px] w-full flex items-center justify-center text-sm rounded-full transition relative
 					{!day.isCurrentMonth ? 'text-gray-300 dark:text-gray-700' : ''}
 					{isClickable && !isSelected ? 'font-semibold cursor-pointer brand-available-day' : ''}
 					{day.isAvailable && !hasSlots && day.isCurrentMonth ? 'text-gray-400 dark:text-gray-500' : ''}

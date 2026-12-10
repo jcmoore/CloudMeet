@@ -6,6 +6,7 @@ import type { BookingEmailData } from '../types';
 import { createEmailFormatters } from '../formatters';
 import {
 	escapeHtml,
+	escapeHtmlWithBreaks,
 	sanitizeBrandColor,
 	sanitizeHeaderValue,
 	stripHtmlToText
@@ -22,7 +23,7 @@ import {
  * Generate HTML email template for booking confirmation
  */
 export function generateBookingEmail(data: BookingEmailData): string {
-	const { formatDate, formatTime } = createEmailFormatters(data.timeFormat, data.timezone);
+	const { formatDate, formatTimeRange } = createEmailFormatters(data.timeFormat, data.timezone);
 	const contactEmail = sanitizeHeaderValue(data.hostContactEmail || data.hostEmail);
 	const safeContactHref = escapeHtml(contactEmail.replace(/[?&#\s]/g, ''));
 	const brandColor = sanitizeBrandColor(data.brandColor);
@@ -31,11 +32,7 @@ export function generateBookingEmail(data: BookingEmailData): string {
 	const rescheduleUrl = `${data.appUrl}/reschedule/${encodeURIComponent(data.bookingId)}`;
 
 	const headerContent = `
-		<div style="width: 64px; height: 64px; margin: 0 auto 20px; background-color: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center;">
-			<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-				<path d="M5 13l4 4L19 7"></path>
-			</svg>
-		</div>
+		<div style="width: 64px; height: 64px; line-height: 64px; margin: 0 auto 20px; background-color: rgba(255,255,255,0.2); border-radius: 50%; text-align: center; font-size: 32px; color: #ffffff;">&#10003;</div>
 		<h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700;">Meeting Confirmed!</h1>
 	`;
 
@@ -45,11 +42,15 @@ export function generateBookingEmail(data: BookingEmailData): string {
 		eventName: data.eventName,
 		eventDescription: data.eventDescription,
 		formattedDate: formatDate(data.startTime),
-		formattedTime: `${formatTime(data.startTime)} - ${formatTime(data.endTime)}`,
+		formattedTime: formatTimeRange(data.startTime, data.endTime),
 		meetingUrl: data.meetingUrl,
 		meetingType: data.meetingType,
 		brandColor
 	});
+
+	const customMessageSection = data.customMessage
+		? `<p style="margin: 0 0 24px; color: #4b5563; font-size: 16px; line-height: 24px; padding: 16px; background-color: #f9fafb; border-radius: 8px; border-left: 4px solid ${brandColor};">${escapeHtmlWithBreaks(data.customMessage)}</p>`
+		: '';
 
 	const attendeeNotes = data.attendeeNotes
 		? generateYourMessageCard(data.attendeeNotes)
@@ -69,6 +70,7 @@ export function generateBookingEmail(data: BookingEmailData): string {
 			Your meeting with <strong>${escapeHtml(data.hostName)}</strong> has been confirmed. We're looking forward to speaking with you!
 		</p>
 
+		${customMessageSection}
 		${meetingDetails}
 		${attendeeNotes}
 		${actionButton}
@@ -93,7 +95,7 @@ export function generateBookingEmail(data: BookingEmailData): string {
  * Generate plain text version of booking email
  */
 export function generateBookingEmailText(data: BookingEmailData): string {
-	const { formatDateTime } = createEmailFormatters(data.timeFormat, data.timezone);
+	const { formatDate, formatTimeRange } = createEmailFormatters(data.timeFormat, data.timezone);
 	const contactEmail = data.hostContactEmail || data.hostEmail;
 
 	const cancelUrl = `${data.appUrl}/cancel/${encodeURIComponent(data.bookingId)}`;
@@ -107,10 +109,11 @@ Hi ${data.attendeeName},
 
 Your meeting with ${data.hostName} has been confirmed. We're looking forward to speaking with you!
 
-MEETING DETAILS
+${data.customMessage ? `${data.customMessage}\n\n` : ''}MEETING DETAILS
 Event: ${data.eventName}
 ${plainDescription ? `Description: ${plainDescription}` : ''}
-Time: ${formatDateTime(data.startTime)} - ${formatDateTime(data.endTime)}
+Date: ${formatDate(data.startTime)}
+Time: ${formatTimeRange(data.startTime, data.endTime)}
 ${data.meetingUrl ? `Location: ${data.meetingUrl}` : ''}
 
 ${data.meetingUrl ? `Join Meeting: ${data.meetingUrl}` : ''}

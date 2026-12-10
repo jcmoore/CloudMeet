@@ -17,6 +17,7 @@ import {
 import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { getDb } from '$lib/server/db';
 import { parseUserSettings } from '$lib/server/busy';
+import { isValidTimezone } from '$lib/server/validation';
 
 export const POST = async (event: RequestEvent) => {
 	const env = event.platform?.env;
@@ -65,11 +66,12 @@ export const POST = async (event: RequestEvent) => {
 			contact_email: string | null;
 			settings: Record<string, unknown> | string | null;
 			brand_color: string | null;
+			timezone: string | null;
 		}>(
 			`SELECT b.id, b.user_id, b.google_event_id, b.outlook_event_id, b.status, b.start_time, b.end_time,
 			b.attendee_name, b.attendee_email,
 			e.name as event_name, e.slug as event_slug, e.description as event_description,
-			u.name as host_name, u.email as host_email, u.contact_email, u.settings, u.brand_color
+			u.name as host_name, u.email as host_email, u.contact_email, u.settings, u.brand_color, u.timezone
 			FROM bookings b
 			JOIN event_types e ON b.event_type_id = e.id
 			JOIN users u ON b.user_id = u.id
@@ -163,9 +165,10 @@ export const POST = async (event: RequestEvent) => {
 							hostName: booking.host_name,
 							hostEmail: booking.host_email,
 							hostContactEmail: booking.contact_email || undefined,
-							appUrl: env.APP_URL || '',
+							appUrl: (env.APP_URL || '').trim().replace(/\/+$/, ''),
 							customMessage: message || template?.custom_message || null,
 							timeFormat,
+							timezone: isValidTimezone(booking.timezone) ? booking.timezone : 'UTC',
 							brandColor: booking.brand_color || undefined
 						},
 						{

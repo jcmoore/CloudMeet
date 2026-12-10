@@ -330,7 +330,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 					hostName: user.name,
 					hostEmail: user.email,
 					hostContactEmail: user.contact_email || undefined,
-					appUrl: env.APP_URL || '',
+					appUrl: (env.APP_URL || '').trim().replace(/\/+$/, ''),
 					timeFormat,
 					timezone: isValidTimezone(timezone) ? timezone : 'UTC',
 					brandColor: user.brand_color || undefined,
@@ -352,9 +352,12 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 					);
 				}
 
-				// Send admin notification email to contact_email (or fallback to main email)
+				// Send admin notification email to contact_email (or fallback to main email) using host timezone
 				await sendAdminNotificationEmail(
-					emailData,
+					{
+						...emailData,
+						timezone: isValidTimezone(hostTimezone) ? hostTimezone : 'UTC'
+					},
 					user.contact_email || user.email,
 					resolveEmailConfig(env, user.email)
 				);

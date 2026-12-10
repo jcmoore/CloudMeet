@@ -15,6 +15,23 @@ import {
 import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { getDb } from '$lib/server/db';
 import { parseUserSettings } from '$lib/server/busy';
+import { isValidTimezone } from '$lib/server/validation';
+
+function formatHostDate(dateStr: string, timezone: string): string {
+	return new Intl.DateTimeFormat('en-CA', {
+		timeZone: isValidTimezone(timezone) ? timezone : 'UTC',
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit'
+	}).format(new Date(dateStr));
+}
+
+async function invalidateAvailabilityCache(kv: KVNamespace, eventSlug: string, dates: string[]): Promise<void> {
+	for (const date of new Set(dates)) {
+		await kv.delete(`availability:${eventSlug}:${date}`);
+		await kv.delete(`availability:month:${eventSlug}:${date.slice(0, 7)}`);
+	}
+}
 
 export const load: PageServerLoad = async ({ params, url, platform }) => {
 	const db = getDb(platform?.env);
@@ -100,20 +117,23 @@ export const actions: Actions = {
 				original_end_time: string;
 				event_type_id: string;
 				event_name: string;
+				event_slug: string;
 				event_description: string | null;
+				invite_calendar: string | null;
 				duration_minutes: number;
 				user_id: string;
 				host_name: string;
 				host_email: string;
 				contact_email: string | null;
+				host_timezone: string | null;
 				brand_color: string | null;
 				settings: Record<string, unknown> | string | null;
 			}>(
 				`SELECT p.id, p.booking_id, p.proposed_start_time, p.proposed_end_time, p.status,
 				b.attendee_name, b.attendee_email, b.google_event_id, b.attendee_notes,
 				b.start_time as original_start_time, b.end_time as original_end_time,
-				e.id as event_type_id, e.name as event_name, e.description as event_description, e.duration_minutes,
-				u.id as user_id, u.name as host_name, u.email as host_email, u.contact_email, u.brand_color, u.settings
+				e.id as event_type_id, e.name as event_name, e.slug as event_slug, e.description as event_description, e.invite_calendar, e.duration_minutes,
+				u.id as user_id, u.name as host_name, u.email as host_email, u.contact_email, u.timezone as host_timezone, u.brand_color, u.settings
 				FROM reschedule_proposals p
 				JOIN bookings b ON p.booking_id = b.id
 				JOIN event_types e ON b.event_type_id = e.id
@@ -209,12 +229,20 @@ export const actions: Actions = {
 				]
 			);
 
+			const hostTimezone = isValidTimezone(proposal.host_timezone) ? proposal.host_timezone : 'UTC';
+			await invalidateAvailabilityCache(env.KV, proposal.event_slug, [
+				formatHostDate(proposal.original_start_time, hostTimezone),
+				formatHostDate(proposal.proposed_start_time, hostTimezone)
+			]);
+
 			// Send admin notification about accepted reschedule
 			if (isEmailConfigured(env)) {
 				try {
 					// Parse user settings for time format
 					const settings = parseUserSettings<{ timeFormat?: string }>(proposal.settings);
 					const timeFormat: '12h' | '24h' = settings.timeFormat === '24h' ? '24h' : '12h';
+					const appUrl = (env.APP_URL || '').trim().replace(/\/+$/, '');
+					const adminRecipient = proposal.contact_email || proposal.host_email;
 
 					await sendAdminRescheduleNotification(
 						{
@@ -227,15 +255,17 @@ export const actions: Actions = {
 							oldStartTime: new Date(proposal.original_start_time),
 							oldEndTime: new Date(proposal.original_end_time),
 							meetingUrl: newMeetingUrl,
+							meetingType: proposal.invite_calendar === 'outlook' ? 'teams' : 'google_meet',
 							bookingId: proposal.booking_id,
 							hostName: proposal.host_name,
 							hostEmail: proposal.host_email,
-							appUrl: env.APP_URL || '',
+							appUrl,
 							timeFormat,
+							timezone: hostTimezone,
 							brandColor: proposal.brand_color || '#3b82f6',
 							attendeeNotes: proposal.attendee_notes
 						},
-						proposal.host_email,
+						adminRecipient,
 						resolveEmailConfig(env, proposal.host_email)
 					);
 				} catch (emailErr) {
@@ -276,18 +306,22 @@ export const actions: Actions = {
 				original_start_time: string;
 				original_end_time: string;
 				event_name: string;
+				event_slug: string;
 				event_description: string | null;
+				invite_calendar: string | null;
 				user_id: string;
 				host_name: string;
 				host_email: string;
+				contact_email: string | null;
+				host_timezone: string | null;
 				brand_color: string | null;
 				settings: Record<string, unknown> | string | null;
 			}>(
 				`SELECT p.id, p.booking_id, p.status, p.proposed_start_time, p.proposed_end_time,
 				b.google_event_id, b.attendee_name, b.attendee_email, b.attendee_notes,
 				b.start_time as original_start_time, b.end_time as original_end_time,
-				e.name as event_name, e.description as event_description,
-				u.id as user_id, u.name as host_name, u.email as host_email, u.brand_color, u.settings
+				e.name as event_name, e.slug as event_slug, e.description as event_description, e.invite_calendar,
+				u.id as user_id, u.name as host_name, u.email as host_email, u.contact_email, u.timezone as host_timezone, u.brand_color, u.settings
 				FROM reschedule_proposals p
 				JOIN bookings b ON p.booking_id = b.id
 				JOIN event_types e ON b.event_type_id = e.id
@@ -334,12 +368,19 @@ export const actions: Actions = {
 				[proposal.booking_id]
 			);
 
+			const hostTimezone = isValidTimezone(proposal.host_timezone) ? proposal.host_timezone : 'UTC';
+			await invalidateAvailabilityCache(env.KV, proposal.event_slug, [
+				formatHostDate(proposal.original_start_time, hostTimezone)
+			]);
+
 			// Send admin notification about declined reschedule (meeting cancelled)
 			if (isEmailConfigured(env)) {
 				try {
 					// Parse user settings for time format
 					const settings = parseUserSettings<{ timeFormat?: string }>(proposal.settings);
 					const timeFormat: '12h' | '24h' = settings.timeFormat === '24h' ? '24h' : '12h';
+					const appUrl = (env.APP_URL || '').trim().replace(/\/+$/, '');
+					const adminRecipient = proposal.contact_email || proposal.host_email;
 
 					await sendAdminCancellationNotification(
 						{
@@ -350,16 +391,18 @@ export const actions: Actions = {
 							startTime: new Date(proposal.original_start_time),
 							endTime: new Date(proposal.original_end_time),
 							meetingUrl: null,
+							meetingType: proposal.invite_calendar === 'outlook' ? 'teams' : 'google_meet',
 							bookingId: proposal.booking_id,
 							hostName: proposal.host_name,
 							hostEmail: proposal.host_email,
-							appUrl: env.APP_URL || '',
+							appUrl,
 							timeFormat,
+							timezone: hostTimezone,
 							brandColor: proposal.brand_color || '#3b82f6',
 							attendeeNotes: proposal.attendee_notes,
 							customMessage: 'Attendee declined the reschedule proposal and cancelled the meeting.'
 						},
-						proposal.host_email,
+						adminRecipient,
 						resolveEmailConfig(env, proposal.host_email)
 					);
 				} catch (emailErr) {

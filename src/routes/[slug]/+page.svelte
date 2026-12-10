@@ -316,7 +316,7 @@
 	class="min-h-screen bg-white dark:bg-gray-950 md:bg-gray-100 md:dark:bg-gray-950 flex flex-col items-center md:justify-center md:p-4 relative transition-colors"
 	style="--brand-color: {brandColor}; --brand-light: {colors.light}; --brand-lighter: {colors.lighter}; --brand-dark: {colors.dark}; --brand-rgb: {colors.rgb.r}, {colors.rgb.g}, {colors.rgb.b};"
 >
-	<div class="fixed top-4 right-4 z-30">
+	<div class="hidden md:block fixed top-4 right-4 z-30">
 		<ThemeToggle />
 	</div>
 
@@ -336,42 +336,45 @@
 	{:else}
 		<!-- MOBILE LAYOUT (< 768px) - Full page -->
 		<div class="md:hidden min-h-screen w-full bg-white dark:bg-gray-950">
-			<!-- Cover Image with divider below -->
-			{#if data.eventType?.cover_image}
-				<div class="px-6 pt-6 flex justify-center">
-					<img src={data.eventType.cover_image} alt="" class="max-h-16 w-auto object-contain" />
-				</div>
-				<div class="border-b border-gray-200 dark:border-gray-800 mx-6 mt-4"></div>
-			{/if}
-
-			<!-- Back button for non-calendar steps -->
-			{#if mobileStep !== 'calendar'}
-				<div class="px-6 py-4">
-					<button onclick={goBackMobile} class="flex items-center gap-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100" aria-label="Go back">
+			<!-- Mobile top bar with Back button and ThemeToggle -->
+			<div class="flex items-center justify-between px-4 pt-3 pb-1">
+				{#if mobileStep !== 'calendar'}
+					<button onclick={goBackMobile} class="flex items-center gap-2 min-h-[44px] pr-2 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100" aria-label="Go back">
 						<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
 						</svg>
-						<span class="text-sm">Back</span>
+						<span class="text-sm font-medium">Back</span>
 					</button>
+				{:else}
+					<div></div>
+				{/if}
+				<ThemeToggle />
+			</div>
+
+			<!-- Cover Image with divider below -->
+			{#if data.eventType?.cover_image}
+				<div class="px-4 pt-2 flex justify-center">
+					<img src={data.eventType.cover_image} alt="" class="max-h-12 w-auto object-contain" />
 				</div>
+				<div class="border-b border-gray-200 dark:border-gray-800 mx-4 mt-3"></div>
 			{/if}
 
 			<!-- Profile Image centered with name below -->
 			{#if mobileStep === 'calendar'}
-				<div class="flex flex-col items-center pt-8 pb-6 px-6">
+				<div class="flex flex-col items-center pt-3 pb-3 px-4">
 					{#if data.user?.profileImage}
-						<img src={data.user.profileImage} alt={data.user.name} class="w-24 h-24 rounded-full object-cover border-4 border-white dark:border-gray-900 shadow-lg" />
+						<img src={data.user.profileImage} alt={data.user.name} class="w-16 h-16 rounded-full object-cover border-2 border-white dark:border-gray-900 shadow-md" />
 					{:else}
-						<div class="w-24 h-24 rounded-full flex items-center justify-center text-white font-semibold text-3xl border-4 border-white dark:border-gray-900 shadow-lg" style="background-color: var(--brand-color)">
+						<div class="w-16 h-16 rounded-full flex items-center justify-center text-white font-semibold text-2xl border-2 border-white dark:border-gray-900 shadow-md" style="background-color: var(--brand-color)">
 							{data.user?.name?.charAt(0) || 'M'}
 						</div>
 					{/if}
-					<p class="mt-4 text-base font-semibold text-gray-600 dark:text-gray-400">{data.user?.name || 'Host'}</p>
+					<p class="mt-2 text-sm font-semibold text-gray-600 dark:text-gray-400">{data.user?.name || 'Host'}</p>
 				</div>
 
 				<!-- Meeting Title -->
-				<div class="px-6 pb-5">
-					<h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100 text-center">{data.eventType?.name || 'Meeting'}</h1>
+				<div class="px-4 pb-3">
+					<h1 class="text-xl font-bold text-gray-900 dark:text-gray-100 text-center">{data.eventType?.name || 'Meeting'}</h1>
 				</div>
 
 				<!-- Meeting Details List -->
@@ -428,18 +431,23 @@
 				<div class="border-b border-gray-200 dark:border-gray-800 mx-6 mb-6"></div>
 
 				<!-- Calendar with arrows around month name -->
-				<div class="px-6 pb-8">
-					<h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-5 text-center">Select a Date & Time</h2>
+				<div class="px-4 pb-8 max-w-sm mx-auto">
+					<h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4 text-center">Select a Date & Time</h2>
 
 					<!-- Month navigation with arrows on sides -->
 					<div class="flex items-center justify-between mb-4">
-						<button onclick={prevMonth} class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition" aria-label="Previous month">
+						<button onclick={prevMonth} class="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition" aria-label="Previous month">
 							<svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
 							</svg>
 						</button>
-						<h3 class="text-base font-semibold text-gray-900 dark:text-gray-100">{formatMonthYear(currentMonth)}</h3>
-						<button onclick={nextMonth} class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition" aria-label="Next month">
+						<div class="flex items-center gap-2">
+							<h3 class="text-base font-semibold text-gray-900 dark:text-gray-100">{formatMonthYear(currentMonth)}</h3>
+							{#if loadingAvailability}
+								<span class="inline-block w-3.5 h-3.5 rounded-full border-2 border-t-transparent animate-spin" style="border-color: var(--brand-color); border-top-color: transparent;" aria-label="Loading availability"></span>
+							{/if}
+						</div>
+						<button onclick={nextMonth} class="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition" aria-label="Next month">
 							<svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
 							</svg>
@@ -463,7 +471,7 @@
 								type="button"
 								onclick={() => isClickable && handleDateSelect(day.dateStr)}
 								disabled={!isClickable}
-								class="aspect-square flex items-center justify-center text-sm rounded-full transition
+								class="aspect-square min-h-[44px] w-full flex items-center justify-center text-sm rounded-full transition
 									{!day.isCurrentMonth ? 'text-gray-300 dark:text-gray-700' : ''}
 									{isClickable && !isSelected ? 'font-semibold brand-available-day' : ''}
 									{day.isAvailable && !hasSlots && day.isCurrentMonth ? 'text-gray-400 dark:text-gray-600' : ''}
@@ -480,7 +488,7 @@
 
 			<!-- Mobile Time Slots -->
 			{#if mobileStep === 'times'}
-				<div class="px-6 pb-8">
+				<div class="px-4 pb-24 max-w-md mx-auto">
 					<h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2 text-center">Select a Time</h2>
 					<p class="text-sm text-gray-500 dark:text-gray-400 text-center mb-6">{selectedDate ? formatSelectedDate(selectedDate) : ''}</p>
 					{#if loading}
@@ -496,7 +504,7 @@
 								<button
 									type="button"
 									onclick={() => selectSlot(slot)}
-									class="py-3 px-4 border-2 rounded-lg text-sm font-semibold transition
+									class="min-h-[44px] py-3 px-4 border-2 rounded-lg text-sm font-semibold transition
 										{isSelected ? 'border-gray-900 dark:border-gray-600 bg-gray-900 dark:bg-gray-700 text-white' : 'brand-outline-btn'}"
 								>
 									{formatTime(slot.start)}
@@ -504,14 +512,16 @@
 							{/each}
 						</div>
 						{#if selectedSlot}
-							<button
-								type="button"
-								onclick={confirmSlot}
-								class="w-full mt-6 py-3 px-6 text-white rounded-full font-semibold transition"
-								style="background-color: var(--brand-color)"
-							>
-								Next
-							</button>
+							<div class="sticky bottom-0 left-0 right-0 mt-6 pt-3 pb-4 bg-white/95 dark:bg-gray-950/95 backdrop-blur border-t border-gray-200 dark:border-gray-800 -mx-4 px-4">
+								<button
+									type="button"
+									onclick={confirmSlot}
+									class="w-full min-h-[48px] py-3 px-6 text-white rounded-full font-semibold transition shadow-md"
+									style="background-color: var(--brand-color)"
+								>
+									Next
+								</button>
+							</div>
 						{/if}
 					{/if}
 				</div>
@@ -589,8 +599,8 @@
 			<Footer class="px-6 pb-8" />
 		</div>
 
-		<!-- DESKTOP LAYOUT (>= 768px) -->
-		<div class="hidden md:flex bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg overflow-hidden transition-all duration-300 ease-in-out" style="width: {showForm ? '700px' : selectedDate ? '920px' : '650px'}">
+		<!-- DESKTOP / TABLET LAYOUT (>= 768px) -->
+		<div class="hidden md:flex md:flex-col lg:flex-row bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg overflow-hidden transition-all duration-300 ease-in-out w-full {showForm ? 'max-w-[700px]' : selectedDate ? 'max-w-[920px]' : 'max-w-[680px]'}">
 			<!-- Left Sidebar -->
 			<EventSidebar
 				user={data.user}
@@ -624,8 +634,8 @@
 						onSubmit={handleSubmit}
 					/>
 				{:else}
-					<div class="flex items-stretch">
-						<div class="w-80">
+					<div class="flex flex-col md:flex-row md:items-stretch">
+						<div class="w-full md:w-80">
 							<h2 class="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-6">Select a Date & Time</h2>
 
 							<BookingCalendar
@@ -635,6 +645,7 @@
 								{brandColor}
 								brandLighter={colors.lighter}
 								brandDark={colors.dark}
+								loading={loadingAvailability}
 								onDateSelect={handleDateSelect}
 								onPrevMonth={prevMonth}
 								onNextMonth={nextMonth}

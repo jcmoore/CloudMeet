@@ -17,6 +17,7 @@ import {
 import { timingSafeSecretEqual } from '$lib/server/crypto';
 import { getDb } from '$lib/server/db';
 import { parseUserSettings } from '$lib/server/busy';
+import { isValidTimezone } from '$lib/server/validation';
 
 export const GET = async ({ request, platform }: RequestEvent) => {
 	const env = platform?.env;
@@ -58,17 +59,19 @@ export const GET = async ({ request, platform }: RequestEvent) => {
 			status: string;
 			event_name: string;
 			event_description: string | null;
+			invite_calendar: string | null;
 			user_id: string;
 			host_name: string;
 			host_email: string;
 			contact_email: string | null;
 			settings: Record<string, unknown> | string | null;
 			brand_color: string | null;
+			timezone: string | null;
 		}>(
 			`SELECT se.id, se.booking_id, se.template_type, se.scheduled_for,
 				b.attendee_name, b.attendee_email, b.start_time, b.end_time, b.meeting_url, b.status,
-				e.name as event_name, e.description as event_description,
-				u.id as user_id, u.name as host_name, u.email as host_email, u.contact_email, u.settings, u.brand_color
+				e.name as event_name, e.description as event_description, e.invite_calendar,
+				u.id as user_id, u.name as host_name, u.email as host_email, u.contact_email, u.settings, u.brand_color, u.timezone
 			FROM scheduled_emails se
 			JOIN bookings b ON se.booking_id = b.id
 			JOIN event_types e ON b.event_type_id = e.id
@@ -135,13 +138,15 @@ export const GET = async ({ request, platform }: RequestEvent) => {
 							startTime: new Date(email.start_time),
 							endTime: new Date(email.end_time),
 							meetingUrl: email.meeting_url,
+							meetingType: email.invite_calendar === 'outlook' ? 'teams' : 'google_meet',
 							bookingId: email.booking_id,
 							hostName: email.host_name,
 							hostEmail: email.host_email,
 							hostContactEmail: email.contact_email || undefined,
-							appUrl: env.APP_URL || '',
+							appUrl: (env.APP_URL || '').trim().replace(/\/+$/, ''),
 							customMessage: template?.custom_message,
 							timeFormat,
+							timezone: isValidTimezone(email.timezone) ? email.timezone : 'UTC',
 							brandColor: email.brand_color || undefined
 						},
 						email.template_type as 'reminder_24h' | 'reminder_1h' | 'reminder_30m',

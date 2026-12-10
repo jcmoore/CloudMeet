@@ -15,7 +15,7 @@ import {
 } from '$lib/server/email';
 import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { checkRateLimit } from '$lib/server/rate-limit';
-import { MAX_LENGTHS, validateLength } from '$lib/server/validation';
+import { isValidTimezone, MAX_LENGTHS, validateLength } from '$lib/server/validation';
 import { getDb } from '$lib/server/db';
 import { parseUserSettings } from '$lib/server/busy';
 
@@ -164,12 +164,13 @@ export const actions: Actions = {
 						host_name: string;
 						host_email: string;
 						contact_email: string | null;
+						host_timezone: string | null;
 						settings: Record<string, unknown> | string | null;
 						brand_color: string | null;
 					}>(
 						`SELECT b.id, b.start_time, b.end_time, b.attendee_name, b.attendee_email,
 						e.name as event_name, e.slug as event_slug, e.description as event_description,
-						u.id as user_id, u.name as host_name, u.email as host_email, u.contact_email, u.settings, u.brand_color
+						u.id as user_id, u.name as host_name, u.email as host_email, u.contact_email, u.timezone as host_timezone, u.settings, u.brand_color
 						FROM bookings b
 						JOIN event_types e ON b.event_type_id = e.id
 						JOIN users u ON b.user_id = u.id
@@ -181,6 +182,8 @@ export const actions: Actions = {
 						// Parse user settings for time format
 						const settings = parseUserSettings<{ timeFormat?: string }>(fullBooking.settings);
 						const timeFormat: '12h' | '24h' = settings.timeFormat === '24h' ? '24h' : '12h';
+						const hostTimezone = isValidTimezone(fullBooking.host_timezone) ? fullBooking.host_timezone : 'UTC';
+						const appUrl = (env.APP_URL || '').trim().replace(/\/+$/, '');
 
 						const replyToEmail = fullBooking.contact_email || fullBooking.host_email;
 						const templates = await getEmailTemplates(db, fullBooking.user_id);
@@ -200,9 +203,10 @@ export const actions: Actions = {
 									hostName: fullBooking.host_name,
 									hostEmail: fullBooking.host_email,
 									hostContactEmail: fullBooking.contact_email || undefined,
-									appUrl: env.APP_URL || '',
+									appUrl,
 									customMessage: reason || template?.custom_message,
 									timeFormat,
+									timezone: hostTimezone,
 									brandColor: fullBooking.brand_color || undefined
 								},
 								{
@@ -228,12 +232,13 @@ export const actions: Actions = {
 									bookingId: fullBooking.id,
 									hostName: fullBooking.host_name,
 									hostEmail: fullBooking.host_email,
-									appUrl: env.APP_URL || '',
+									appUrl,
 									customMessage: reason,
 									timeFormat,
+									timezone: hostTimezone,
 									brandColor: fullBooking.brand_color || undefined
 								},
-								fullBooking.host_email,
+								fullBooking.contact_email || fullBooking.host_email,
 								resolveEmailConfig(env, fullBooking.host_email)
 							);
 						} catch (adminErr) {

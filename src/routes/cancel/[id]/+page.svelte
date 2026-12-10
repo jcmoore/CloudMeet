@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import type { PageData, ActionData } from './$types';
 	import Footer from '$lib/components/Footer.svelte';
 	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
@@ -9,7 +9,7 @@
 
 	let cancelling = $state(false);
 	let reason = $state('');
-	const success = $derived($page.url.searchParams.get('success') === 'true');
+	const success = $derived(page.url.searchParams.get('success') === 'true');
 
 	function formatDateTime(dateStr: string) {
 		const date = new Date(dateStr);
@@ -20,7 +20,8 @@
 			day: 'numeric',
 			hour: 'numeric',
 			minute: '2-digit',
-			hour12: true
+			hour12: true,
+			timeZoneName: 'short'
 		}).format(date);
 	}
 
@@ -44,7 +45,7 @@
 		</div>
 		{#if success || data.alreadyCanceled}
 			<!-- Success Message -->
-			<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-lg shadow-lg p-8 text-center">
+			<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-lg shadow-lg p-5 sm:p-8 text-center">
 				<div class="w-16 h-16 bg-green-100 dark:bg-green-900/40 rounded-full flex items-center justify-center mx-auto mb-4">
 					<svg class="w-8 h-8 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path
@@ -68,7 +69,7 @@
 			</div>
 		{:else}
 			<!-- Cancellation Form -->
-			<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-lg shadow-lg p-8">
+			<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-lg shadow-lg p-5 sm:p-8">
 				<h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6">Cancel Booking</h1>
 
 				{#if form?.error}
@@ -123,7 +124,7 @@
 
 				<form method="POST" use:enhance={handleSubmit}>
 					<input type="hidden" name="reason" value={reason} />
-					<div class="flex gap-4">
+					<div class="flex flex-col sm:flex-row gap-3 sm:gap-4">
 						<button
 							type="submit"
 							disabled={cancelling}

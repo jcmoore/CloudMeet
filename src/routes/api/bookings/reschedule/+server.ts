@@ -73,6 +73,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 			event_slug: string;
 			event_description: string | null;
 			duration: number;
+			invite_calendar: string | null;
 			availability_calendars: string | null;
 			google_calendar_ids: string | null;
 			buffer_minutes: number | null;
@@ -89,7 +90,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 			`SELECT b.id, b.user_id, b.event_type_id, b.start_time, b.end_time,
 			b.attendee_name, b.attendee_email, b.attendee_notes, b.google_event_id,
 			e.name as event_name, e.slug as event_slug, e.description as event_description,
-			e.duration_minutes as duration, e.availability_calendars, e.google_calendar_ids, e.buffer_minutes,
+			e.duration_minutes as duration, e.invite_calendar, e.availability_calendars, e.google_calendar_ids, e.buffer_minutes,
 			e.min_notice_minutes, e.max_advance_days,
 			u.id as host_user_id, u.name as host_name, u.email as host_email,
 			u.contact_email, u.settings, u.brand_color, u.timezone as host_timezone
@@ -254,6 +255,10 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 				const replyToEmail = originalBooking.contact_email || originalBooking.host_email;
 				const templates = await getEmailTemplates(db, originalBooking.user_id);
 				const safeTimezone = isValidTimezone(timezone) ? timezone : 'UTC';
+				const safeHostTimezone = isValidTimezone(hostTimezone) ? hostTimezone : 'UTC';
+				const appUrl = (env.APP_URL || '').trim().replace(/\/+$/, '');
+				const meetingType: 'google_meet' | 'teams' =
+					originalBooking.invite_calendar === 'outlook' ? 'teams' : 'google_meet';
 
 				// Check if reschedule email template is enabled (default to true)
 				if (isEmailEnabled(templates, 'reschedule')) {
@@ -269,11 +274,13 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 							oldStartTime: oldStartDateTime,
 							oldEndTime: oldEndDateTime,
 							meetingUrl: newMeetingUrl,
+							meetingType,
 							bookingId: originalBooking.id,
 							hostName: originalBooking.host_name,
 							hostEmail: originalBooking.host_email,
 							hostContactEmail: originalBooking.contact_email || undefined,
-							appUrl: env.APP_URL || '',
+							appUrl,
+							customMessage: template?.custom_message || null,
 							timeFormat,
 							timezone: safeTimezone,
 							brandColor: originalBooking.brand_color || undefined,
@@ -300,16 +307,17 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 							oldStartTime: oldStartDateTime,
 							oldEndTime: oldEndDateTime,
 							meetingUrl: newMeetingUrl,
+							meetingType,
 							bookingId: originalBooking.id,
 							hostName: originalBooking.host_name,
 							hostEmail: originalBooking.host_email,
-							appUrl: env.APP_URL || '',
+							appUrl,
 							timeFormat,
-							timezone: safeTimezone,
+							timezone: safeHostTimezone,
 							brandColor: originalBooking.brand_color || undefined,
 							attendeeNotes: originalBooking.attendee_notes
 						},
-						originalBooking.host_email,
+						originalBooking.contact_email || originalBooking.host_email,
 						resolveEmailConfig(env, originalBooking.host_email)
 					);
 				} catch (adminEmailErr) {

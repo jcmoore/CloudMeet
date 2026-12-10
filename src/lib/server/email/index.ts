@@ -7,7 +7,13 @@
  */
 
 // Re-export types
-export type { BookingEmailData, RescheduleEmailData, EmailTemplate, EmailTemplateType } from './types';
+export type {
+	BookingEmailData,
+	RescheduleEmailData,
+	RescheduleProposalEmailData,
+	EmailTemplate,
+	EmailTemplateType
+} from './types';
 
 // Re-export formatters
 export { createEmailFormatters, replaceSubjectVariables } from './formatters';
@@ -19,13 +25,20 @@ export {
 	generateCancellationEmail,
 	generateAdminCancellationEmail,
 	generateRescheduleEmail,
+	generateRescheduleProposalEmail,
 	generateAdminRescheduleEmail,
 	generateReminderEmail,
 	getDefaultReminderSubject,
 	generateAdminNotificationEmail
 } from './templates';
 
-import type { BookingEmailData, RescheduleEmailData, EmailTemplate, EmailTemplateType } from './types';
+import type {
+	BookingEmailData,
+	RescheduleEmailData,
+	RescheduleProposalEmailData,
+	EmailTemplate,
+	EmailTemplateType
+} from './types';
 import type { Database } from '../db';
 import { formatFromHeader, sanitizeHeaderValue } from '../validation';
 import { replaceSubjectVariables } from './formatters';
@@ -35,6 +48,7 @@ import {
 	generateCancellationEmail,
 	generateAdminCancellationEmail,
 	generateRescheduleEmail,
+	generateRescheduleProposalEmail,
 	generateAdminRescheduleEmail,
 	generateReminderEmail,
 	getDefaultReminderSubject,
@@ -84,6 +98,13 @@ export function htmlToPlainText(html: string): string {
 		.replace(/<!--[\s\S]*?-->/g, '')
 		.replace(/<style\b[\s\S]*?<\/style>/gi, '')
 		.replace(/<script\b[\s\S]*?<\/script>/gi, '')
+		.replace(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_match, href, text) => {
+			const cleanText = text.replace(/<[^>]+>/g, '').trim();
+			const decodedHref = href.replace(/&amp;/g, '&');
+			return !cleanText || cleanText.includes(decodedHref)
+				? cleanText || decodedHref
+				: `${cleanText} (${decodedHref})`;
+		})
 		.replace(/<br\s*\/?>/gi, '\n')
 		.replace(/<\/(?:p|div|tr|li|h[1-6])>/gi, '\n')
 		.replace(/<[^>]+>/g, '')
@@ -245,6 +266,31 @@ export async function sendRescheduleEmail(
 		);
 	} catch (error) {
 		console.error('Reschedule email error:', error);
+		throw error;
+	}
+}
+
+/**
+ * Send host-initiated reschedule proposal email
+ */
+export async function sendRescheduleProposalEmail(
+	data: RescheduleProposalEmailData,
+	config: EmailConfig
+): Promise<void> {
+	const htmlBody = generateRescheduleProposalEmail(data);
+
+	try {
+		await sendTransactionalEmail(
+			{
+				fromName: data.hostName,
+				to: data.attendeeEmail,
+				subject: `Reschedule Request: ${data.eventName} with ${data.hostName}`,
+				html: htmlBody
+			},
+			config
+		);
+	} catch (error) {
+		console.error('Reschedule proposal email error:', error);
 		throw error;
 	}
 }

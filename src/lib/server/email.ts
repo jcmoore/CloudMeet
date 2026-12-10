@@ -9,6 +9,7 @@ export {
 	// Types
 	type BookingEmailData,
 	type RescheduleEmailData,
+	type RescheduleProposalEmailData,
 	type EmailTemplate,
 	type EmailTemplateType,
 	type EmailConfig,
@@ -25,6 +26,7 @@ export {
 	generateCancellationEmail,
 	generateAdminCancellationEmail,
 	generateRescheduleEmail,
+	generateRescheduleProposalEmail,
 	generateAdminRescheduleEmail,
 	generateReminderEmail,
 	getDefaultReminderSubject,
@@ -34,6 +36,7 @@ export {
 	sendBookingEmail,
 	sendCancellationEmail,
 	sendRescheduleEmail,
+	sendRescheduleProposalEmail,
 	sendReminderEmail,
 	sendAdminNotificationEmail,
 	sendAdminCancellationNotification,

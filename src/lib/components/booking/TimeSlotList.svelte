@@ -29,7 +29,7 @@
 	}: Props = $props();
 </script>
 
-<div class="w-52 ml-6 border-l border-gray-200 dark:border-gray-800 pl-6 flex flex-col" style="max-height: 400px;">
+<div class="w-full md:w-56 md:ml-6 border-t md:border-t-0 md:border-l border-gray-200 dark:border-gray-800 pt-5 md:pt-0 md:pl-6 mt-5 md:mt-0 flex flex-col max-h-72 md:max-h-[400px]">
 	<h3 class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-4 flex-shrink-0">
 		{formatSelectedDate(selectedDate).split(',')[0]}
 	</h3>
@@ -41,17 +41,17 @@
 	{:else if availableSlots.length === 0}
 		<p class="text-sm text-gray-500 dark:text-gray-400 py-4">No available times</p>
 	{:else}
-		<div class="space-y-2 overflow-y-auto flex-1 pr-2 pb-2 scrollbar-thin">
+		<div class="grid grid-cols-2 md:grid-cols-1 gap-2 overflow-y-auto flex-1 pr-1 pb-2 scrollbar-thin">
 			{#each availableSlots as slot}
 				{#if selectedSlot === slot}
-					<div class="flex gap-2">
-						<button type="button" class="flex-1 py-2.5 px-3 border-2 border-gray-900 dark:border-gray-600 bg-gray-900 dark:bg-gray-700 text-white rounded-lg text-sm font-semibold">
+					<div class="col-span-2 md:col-span-1 flex gap-2">
+						<button type="button" class="flex-1 min-h-[44px] py-2.5 px-3 border-2 border-gray-900 dark:border-gray-600 bg-gray-900 dark:bg-gray-700 text-white rounded-lg text-sm font-semibold">
 							{formatTime(slot.start)}
 						</button>
 						<button
 							type="button"
 							onclick={onConfirm}
-							class="flex-1 py-2.5 px-3 text-white rounded-lg text-sm font-semibold transition"
+							class="flex-1 min-h-[44px] py-2.5 px-3 text-white rounded-lg text-sm font-semibold transition"
 							style="background-color: {brandColor}"
 						>
 							Next
@@ -61,7 +61,7 @@
 					<button
 						type="button"
 						onclick={() => onSelectSlot(slot)}
-						class="w-full py-2.5 px-3 border-2 rounded-lg text-sm font-semibold transition brand-outline-btn"
+						class="w-full min-h-[44px] py-2.5 px-3 border-2 rounded-lg text-sm font-semibold transition brand-outline-btn"
 						style="--brand-color: {brandColor}"
 					>
 						{formatTime(slot.start)}
