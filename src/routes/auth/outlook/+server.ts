@@ -29,5 +29,5 @@ export const GET: RequestHandler = async (event) => {
 	const redirectUri = `${env.APP_URL}/auth/outlook/callback`;
 	const authUrl = getOutlookAuthUrl(env.MICROSOFT_CLIENT_ID, redirectUri, state);
 
-	throw redirect(302, authUrl);
+	throw redirect(302, authUrl, { external: ['https://login.microsoftonline.com'] });
 };

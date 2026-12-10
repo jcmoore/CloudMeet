@@ -42,5 +42,5 @@ export const GET: RequestHandler = async (event) => {
 	const redirectUri = `${appUrl}/auth/callback`;
 	const authUrl = getAuthUrl(clientId, redirectUri, state);
 
-	throw redirect(302, authUrl);
+	throw redirect(302, authUrl, { external: ['https://accounts.google.com'] });
 };

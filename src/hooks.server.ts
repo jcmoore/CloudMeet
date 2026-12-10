@@ -1,4 +1,4 @@
-import type { Handle } from '@sveltejs/kit/hooks';
+import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { env as workerEnv } from 'cloudflare:workers';
 
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -93,4 +93,39 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	const response = await resolve(event);
 	return applySecurityHeaders(response, isHttps);
+};
+
+export const handleError: HandleServerError = (input) => {
+	const { kind, event } = input;
+	const errorId = crypto.randomUUID().slice(0, 8);
+	const rayId = event.request.headers.get('cf-ray') ?? undefined;
+	const status = kind === 'unknown' ? 500 : input.error.status;
+	const details =
+		kind === 'unknown'
+			? input.error instanceof Error
+				? { name: input.error.name, message: input.error.message, stack: input.error.stack }
+				: String(input.error)
+			: { message: input.error.message };
+
+	const payload = {
+		errorId,
+		kind,
+		status,
+		method: event.request.method,
+		path: event.url.pathname,
+		rayId,
+		error: details
+	};
+
+	if (status >= 500) {
+		console.error(JSON.stringify(payload));
+	} else {
+		console.warn(JSON.stringify(payload));
+	}
+
+	if (kind === 'unknown') {
+		return {
+			message: `Internal Error (ref: ${errorId})`
+		};
+	}
 };
