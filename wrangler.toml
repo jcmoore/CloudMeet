@@ -33,3 +33,10 @@ region = "aws:us-east-2"
 [[kv_namespaces]]
 binding = "KV"
 id = "f1e68c2f35aa45c5ae3e5b7600ad14d4"
+
+[[previews.kv_namespaces]]
+binding = "KV"
+id = "9f7113cf564e46ffb5b0a29038176bbb"
+
+[previews.placement]
+region = "aws:us-east-2"

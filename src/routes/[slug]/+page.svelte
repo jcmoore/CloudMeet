@@ -6,7 +6,7 @@
 	import { createBrandColors } from '$lib/utils/colorUtils';
 	import { detectTimezone, getTimezoneLabel, getTimezoneWithTime, TIMEZONE_LABELS } from '$lib/constants/timezones';
 	import { formatDateLocal, formatSelectedDate, createFormatters } from '$lib/utils/dateFormatters';
-	import { BookingCalendar, TimeSlotList, BookingForm, BookingSuccess, EventSidebar } from '$lib/components/booking';
+	import { BookingCalendar, TimeSlotList, BookingForm, BookingSuccess, EventSidebar, TurnstileWidget } from '$lib/components/booking';
 
 	let { data }: { data: PageData } = $props();
 
@@ -49,8 +49,22 @@
 	});
 	let bookingStatus = $state<'idle' | 'submitting' | 'success' | 'error'>('idle');
 	let bookingError = $state('');
+	let turnstileToken = $state('');
+	let turnstileResetTrigger = $state(0);
+	let isDesktop = $state(true);
 	let meetingUrl = $state<string | null>(null);
 	let meetingType = $state<'google_meet' | 'teams'>('google_meet');
+
+	$effect(() => {
+		if (!browser) return;
+		const mq = window.matchMedia('(min-width: 768px)');
+		isDesktop = mq.matches;
+		const onChange = (e: MediaQueryListEvent) => {
+			isDesktop = e.matches;
+		};
+		mq.addEventListener('change', onChange);
+		return () => mq.removeEventListener('change', onChange);
+	});
 
 	// Track which dates have available slots
 	let availableDates = $state<Set<string>>(new Set());
@@ -235,6 +249,16 @@
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
+		const formEl = e.currentTarget as HTMLFormElement | null;
+		const formToken = formEl ? new FormData(formEl).get('cf-turnstile-response') : null;
+		const effectiveToken = turnstileToken || (typeof formToken === 'string' ? formToken : '');
+
+		if (data.turnstileSiteKey && !effectiveToken) {
+			bookingError = 'Please complete the human verification check and try again.';
+			bookingStatus = 'error';
+			return;
+		}
+
 		bookingStatus = 'submitting';
 		bookingError = '';
 
@@ -248,7 +272,8 @@
 					attendeeName: bookingForm.name,
 					attendeeEmail: bookingForm.email,
 					notes: bookingForm.notes,
-					timezone: selectedTimezone
+					timezone: selectedTimezone,
+					turnstileToken: effectiveToken || undefined
 				})
 			});
 
@@ -269,6 +294,11 @@
 			console.error('Booking error:', error);
 			bookingError = error.message || 'Failed to create booking';
 			bookingStatus = 'error';
+		} finally {
+			if (data.turnstileSiteKey && bookingStatus !== 'success') {
+				turnstileToken = '';
+				turnstileResetTrigger += 1;
+			}
 		}
 	}
 
@@ -530,6 +560,15 @@
 								style="--tw-ring-color: var(--brand-color)"
 							></textarea>
 						</div>
+						{#if data.turnstileSiteKey && !isDesktop}
+							<TurnstileWidget
+								siteKey={data.turnstileSiteKey}
+								action="booking"
+								resetTrigger={turnstileResetTrigger}
+								onToken={(token) => { turnstileToken = token; }}
+								onError={(message) => { bookingError = message; }}
+							/>
+						{/if}
 						<button
 							type="submit"
 							disabled={bookingStatus === 'submitting'}
@@ -573,6 +612,11 @@
 						{bookingError}
 						{brandColor}
 						brandDark={colors.dark}
+						turnstileSiteKey={data.turnstileSiteKey}
+						renderTurnstile={isDesktop}
+						{turnstileResetTrigger}
+						onTurnstileToken={(token) => { turnstileToken = token; }}
+						onTurnstileError={(message) => { bookingError = message; }}
 						onSubmit={handleSubmit}
 					/>
 				{:else}

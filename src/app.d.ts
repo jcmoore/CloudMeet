@@ -20,7 +20,9 @@ declare global {
 				CF_ACCESS_AUD?: string;
 				EMAILIT_API_KEY?: string;
 				EMAIL_FROM?: string;
+				TURNSTILE_SITE_KEY?: string;
 				TURNSTILE_SECRET_KEY?: string;
+				TURNSTILE_HOSTNAMES?: string;
 				CRON_SECRET?: string;
 			};
 			context: {

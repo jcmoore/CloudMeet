@@ -13,6 +13,11 @@ import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { getDb } from '$lib/server/db';
 import { checkRateLimit } from '$lib/server/rate-limit';
 import { generateSlots, loadRulesByDay, resolveEventLimits } from '$lib/server/slots';
+import {
+	BOOKING_TURNSTILE_ACTION,
+	resolveExpectedTurnstileHostnames,
+	verifyTurnstileToken
+} from '$lib/server/turnstile';
 import { isValidEmail, isValidTimezone, validateLength, validateFields, MAX_LENGTHS } from '$lib/server/validation';
 
 export const POST: RequestHandler = async ({ request, platform }) => {
@@ -70,24 +75,16 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 			if (!turnstileToken) {
 				throw error(400, 'Turnstile verification required');
 			}
-			const turnstileResponse = await fetch(
-				'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-				{
-					method: 'POST',
-					headers: {
-						'Content-Type': 'application/json'
-					},
-					body: JSON.stringify({
-						secret: env.TURNSTILE_SECRET_KEY,
-						response: turnstileToken,
-						remoteip: request.headers.get('CF-Connecting-IP') || undefined
-					})
-				}
-			);
+			const verification = await verifyTurnstileToken({
+				secret: env.TURNSTILE_SECRET_KEY,
+				token: turnstileToken,
+				remoteip: request.headers.get('CF-Connecting-IP') || undefined,
+				expectedAction: BOOKING_TURNSTILE_ACTION,
+				expectedHostnames: resolveExpectedTurnstileHostnames(env)
+			});
 
-			const turnstileResult = await turnstileResponse.json() as { success: boolean };
-			if (!turnstileResult.success) {
-				throw error(400, 'Turnstile verification failed');
+			if (!verification.ok) {
+				throw error(403, 'Turnstile verification failed');
 			}
 		}
 

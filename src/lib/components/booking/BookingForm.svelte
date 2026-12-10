@@ -1,4 +1,6 @@
 <script lang="ts">
+	import TurnstileWidget from './TurnstileWidget.svelte';
+
 	interface Props {
 		bookingForm: {
 			name: string;
@@ -9,6 +11,11 @@
 		bookingError: string;
 		brandColor: string;
 		brandDark: string;
+		turnstileSiteKey?: string | null;
+		renderTurnstile?: boolean;
+		turnstileResetTrigger?: number;
+		onTurnstileToken?: (token: string) => void;
+		onTurnstileError?: (message: string) => void;
 		onSubmit: (e: Event) => void;
 	}
 
@@ -18,6 +25,11 @@
 		bookingError,
 		brandColor,
 		brandDark,
+		turnstileSiteKey = null,
+		renderTurnstile = true,
+		turnstileResetTrigger = 0,
+		onTurnstileToken,
+		onTurnstileError,
 		onSubmit
 	}: Props = $props();
 </script>
@@ -66,6 +78,15 @@
 				style="--tw-ring-color: {brandColor}"
 			></textarea>
 		</div>
+		{#if turnstileSiteKey && renderTurnstile}
+			<TurnstileWidget
+				siteKey={turnstileSiteKey}
+				action="booking"
+				resetTrigger={turnstileResetTrigger}
+				onToken={(token) => onTurnstileToken?.(token)}
+				onError={(message) => onTurnstileError?.(message)}
+			/>
+		{/if}
 		<button
 			type="submit"
 			disabled={bookingStatus === 'submitting'}
