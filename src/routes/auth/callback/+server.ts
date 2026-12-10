@@ -38,12 +38,13 @@ export const GET: RequestHandler = async ({ url, platform, cookies }) => {
 		throw error(400, 'Invalid state parameter');
 	}
 
-	const clientId = env.GOOGLE_CLIENT_ID;
-	const clientSecret = env.GOOGLE_CLIENT_SECRET;
-	const appUrl = env.APP_URL;
-	const adminEmail = env.ADMIN_EMAIL;
+	const clientId = env.GOOGLE_CLIENT_ID?.trim();
+	const clientSecret = env.GOOGLE_CLIENT_SECRET?.trim();
+	const appUrl = env.APP_URL?.trim().replace(/\/+$/, '');
+	const adminEmail = env.ADMIN_EMAIL?.trim();
+	const jwtSecret = env.JWT_SECRET?.trim();
 
-	if (!clientId || !clientSecret || !appUrl || !adminEmail || !env.JWT_SECRET) {
+	if (!clientId || !clientSecret || !appUrl || !adminEmail || !jwtSecret) {
 		throw error(500, 'Missing OAuth configuration');
 	}
 
@@ -114,7 +115,7 @@ export const GET: RequestHandler = async ({ url, platform, cookies }) => {
 		}
 
 		// Create session token (note: user.id is now a string UUID)
-		const sessionToken = await createSessionToken(user.id, env.JWT_SECRET);
+		const sessionToken = await createSessionToken(user.id, jwtSecret);
 
 		// Set session cookie
 		cookies.set('session', sessionToken, {
@@ -132,7 +133,14 @@ export const GET: RequestHandler = async ({ url, platform, cookies }) => {
 		if (err?.status) {
 			throw err;
 		}
-		console.error('OAuth callback error:', err);
+		console.error(
+			JSON.stringify({
+				event: 'oauth_callback_error',
+				name: err instanceof Error ? err.name : undefined,
+				message: err instanceof Error ? err.message : String(err),
+				stack: err instanceof Error ? err.stack : undefined
+			})
+		);
 		throw error(500, 'Authentication failed');
 	}
 };

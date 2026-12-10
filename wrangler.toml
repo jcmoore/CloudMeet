@@ -20,7 +20,7 @@ invocation_logs = true
 
 [observability.traces]
 enabled = true
-head_sampling_rate = 0.05
+head_sampling_rate = 1
 
 [placement]
 region = "aws:us-east-2"

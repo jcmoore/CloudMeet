@@ -19,8 +19,8 @@ export const GET: RequestHandler = async (event) => {
 		throw redirect(302, '/dashboard');
 	}
 
-	const clientId = env.GOOGLE_CLIENT_ID;
-	const appUrl = env.APP_URL;
+	const clientId = env.GOOGLE_CLIENT_ID?.trim();
+	const appUrl = env.APP_URL?.trim().replace(/\/+$/, '');
 
 	if (!clientId || !appUrl) {
 		throw new Error('Missing OAuth configuration');

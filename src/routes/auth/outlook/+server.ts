@@ -10,7 +10,9 @@ import { getCurrentUser } from '$lib/server/auth';
 
 export const GET: RequestHandler = async (event) => {
 	const env = event.platform?.env;
-	if (!env?.MICROSOFT_CLIENT_ID) {
+	const clientId = env?.MICROSOFT_CLIENT_ID?.trim();
+	const appUrl = env?.APP_URL?.trim().replace(/\/+$/, '');
+	if (!env || !clientId || !appUrl) {
 		throw redirect(302, '/dashboard?error=outlook_not_configured');
 	}
 
@@ -26,8 +28,8 @@ export const GET: RequestHandler = async (event) => {
 	// Store state in KV for verification
 	await env.KV.put(`outlook_oauth_state:${state}`, userId, { expirationTtl: 600 });
 
-	const redirectUri = `${env.APP_URL}/auth/outlook/callback`;
-	const authUrl = getOutlookAuthUrl(env.MICROSOFT_CLIENT_ID, redirectUri, state);
+	const redirectUri = `${appUrl}/auth/outlook/callback`;
+	const authUrl = getOutlookAuthUrl(clientId, redirectUri, state);
 
 	throw redirect(302, authUrl, { external: ['https://login.microsoftonline.com'] });
 };

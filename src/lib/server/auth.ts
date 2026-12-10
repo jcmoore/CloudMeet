@@ -45,6 +45,32 @@ export function getAuthUrl(clientId: string, redirectUri: string, state: string)
 	return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
 }
 
+async function parseOAuthError(response: Response): Promise<{
+	status: number;
+	oauthError?: string;
+	oauthErrorDescription?: string;
+	rawSnippet: string;
+}> {
+	const raw = await response.text();
+	let oauthError: string | undefined;
+	let oauthErrorDescription: string | undefined;
+	try {
+		const parsed = JSON.parse(raw) as { error?: unknown; error_description?: unknown };
+		if (typeof parsed.error === 'string') oauthError = parsed.error;
+		if (typeof parsed.error_description === 'string') {
+			oauthErrorDescription = parsed.error_description;
+		}
+	} catch {
+		// Non-JSON response body
+	}
+	return {
+		status: response.status,
+		oauthError,
+		oauthErrorDescription,
+		rawSnippet: raw.slice(0, 300)
+	};
+}
+
 /**
  * Exchange authorization code for tokens
  */
@@ -54,23 +80,46 @@ export async function exchangeCodeForTokens(
 	clientSecret: string,
 	redirectUri: string
 ): Promise<GoogleTokenResponse> {
+	const trimmedCode = code.trim();
+	const trimmedClientId = clientId.trim();
+	const trimmedClientSecret = clientSecret.trim();
+	const trimmedRedirectUri = redirectUri.trim();
+
 	const response = await fetch('https://oauth2.googleapis.com/token', {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/x-www-form-urlencoded'
 		},
 		body: new URLSearchParams({
-			code,
-			client_id: clientId,
-			client_secret: clientSecret,
-			redirect_uri: redirectUri,
+			code: trimmedCode,
+			client_id: trimmedClientId,
+			client_secret: trimmedClientSecret,
+			redirect_uri: trimmedRedirectUri,
 			grant_type: 'authorization_code'
 		})
 	});
 
 	if (!response.ok) {
-		const error = await response.text();
-		throw new Error(`Failed to exchange code for tokens: ${error}`);
+		const details = await parseOAuthError(response);
+		console.error(
+			JSON.stringify({
+				event: 'google_oauth_token_exchange_failed',
+				status: details.status,
+				oauthError: details.oauthError,
+				oauthErrorDescription: details.oauthErrorDescription,
+				redirectUri: trimmedRedirectUri,
+				clientIdSuffix: trimmedClientId.slice(-16),
+				clientSecretLen: trimmedClientSecret.length,
+				clientSecretHadWhitespace: clientSecret !== trimmedClientSecret
+			})
+		);
+		throw new Error(
+			`Failed to exchange code for tokens (HTTP ${details.status}): ${
+				details.oauthError
+					? `${details.oauthError}${details.oauthErrorDescription ? ` - ${details.oauthErrorDescription}` : ''}`
+					: details.rawSnippet
+			}`
+		);
 	}
 
 	return response.json();
@@ -90,16 +139,30 @@ export async function refreshAccessToken(
 			'Content-Type': 'application/x-www-form-urlencoded'
 		},
 		body: new URLSearchParams({
-			refresh_token: refreshToken,
-			client_id: clientId,
-			client_secret: clientSecret,
+			refresh_token: refreshToken.trim(),
+			client_id: clientId.trim(),
+			client_secret: clientSecret.trim(),
 			grant_type: 'refresh_token'
 		})
 	});
 
 	if (!response.ok) {
-		const error = await response.text();
-		throw new Error(`Failed to refresh access token: ${error}`);
+		const details = await parseOAuthError(response);
+		console.error(
+			JSON.stringify({
+				event: 'google_oauth_token_refresh_failed',
+				status: details.status,
+				oauthError: details.oauthError,
+				oauthErrorDescription: details.oauthErrorDescription
+			})
+		);
+		throw new Error(
+			`Failed to refresh access token (HTTP ${details.status}): ${
+				details.oauthError
+					? `${details.oauthError}${details.oauthErrorDescription ? ` - ${details.oauthErrorDescription}` : ''}`
+					: details.rawSnippet
+			}`
+		);
 	}
 
 	return response.json();
@@ -116,7 +179,13 @@ export async function getGoogleUserInfo(accessToken: string): Promise<GoogleUser
 	});
 
 	if (!response.ok) {
-		throw new Error('Failed to get user info');
+		console.error(
+			JSON.stringify({
+				event: 'google_userinfo_failed',
+				status: response.status
+			})
+		);
+		throw new Error(`Failed to get user info (HTTP ${response.status})`);
 	}
 
 	return response.json();

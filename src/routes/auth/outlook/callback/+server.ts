@@ -30,7 +30,11 @@ export const GET: RequestHandler = async (event) => {
 		throw redirect(302, '/dashboard?error=invalid_request');
 	}
 
-	if (!env.MICROSOFT_CLIENT_ID || !env.MICROSOFT_CLIENT_SECRET || !env.APP_URL) {
+	const clientId = env.MICROSOFT_CLIENT_ID?.trim();
+	const clientSecret = env.MICROSOFT_CLIENT_SECRET?.trim();
+	const appUrl = env.APP_URL?.trim().replace(/\/+$/, '');
+
+	if (!clientId || !clientSecret || !appUrl) {
 		throw redirect(302, '/dashboard?error=outlook_not_configured');
 	}
 
@@ -47,13 +51,13 @@ export const GET: RequestHandler = async (event) => {
 	}
 
 	try {
-		const redirectUri = `${env.APP_URL}/auth/outlook/callback`;
+		const redirectUri = `${appUrl}/auth/outlook/callback`;
 
 		// Exchange code for tokens
 		const tokens = await exchangeOutlookCode(
 			code,
-			env.MICROSOFT_CLIENT_ID,
-			env.MICROSOFT_CLIENT_SECRET,
+			clientId,
+			clientSecret,
 			redirectUri
 		);
 
@@ -77,7 +81,14 @@ export const GET: RequestHandler = async (event) => {
 		throw redirect(302, '/dashboard?success=outlook_connected');
 	} catch (err: unknown) {
 		if (err && typeof err === 'object' && 'status' in err && err.status === 302) throw err;
-		console.error('Outlook OAuth callback error:', err);
+		console.error(
+			JSON.stringify({
+				event: 'outlook_oauth_callback_error',
+				name: err instanceof Error ? err.name : undefined,
+				message: err instanceof Error ? err.message : String(err),
+				stack: err instanceof Error ? err.stack : undefined
+			})
+		);
 		throw redirect(302, '/dashboard?error=outlook_connection_failed');
 	}
 };
