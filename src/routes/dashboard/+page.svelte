@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import { ProfileSection, CancelBookingModal, HostRescheduleModal, BookingsList, EventTypesList } from '$lib/components/dashboard';
+	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -99,25 +100,26 @@
 	}
 </script>
 
-<div class="min-h-screen bg-gray-50">
+<div class="min-h-screen bg-gray-50 dark:bg-gray-950">
 	<!-- Header -->
-	<header class="bg-white shadow-sm">
+	<header class="bg-white dark:bg-gray-900 shadow-sm border-b border-transparent dark:border-gray-800">
 		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
 			<div class="flex justify-between items-center">
 				<div>
-					<h1 class="text-2xl font-bold text-gray-900">Dashboard</h1>
-					<p class="text-sm text-gray-600">Welcome back, {data.user?.name || 'User'}!</p>
+					<h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">Dashboard</h1>
+					<p class="text-sm text-gray-600 dark:text-gray-400">Welcome back, {data.user?.name || 'User'}!</p>
 				</div>
-				<div class="flex gap-4">
+				<div class="flex items-center gap-3 sm:gap-4">
+					<ThemeToggle />
 					<a
 						href="/dashboard/calendars"
-						class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition"
+						class="px-4 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition"
 					>
 						Calendars
 					</a>
 					<a
 						href="/dashboard/emails"
-						class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition"
+						class="px-4 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition"
 					>
 						Emails
 					</a>
@@ -130,7 +132,7 @@
 					<form method="POST" action="/auth/logout">
 						<button
 							type="submit"
-							class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition"
+							class="px-4 py-2 bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-700 transition"
 						>
 							Logout
 						</button>
@@ -145,14 +147,14 @@
 		<ProfileSection user={data.user} />
 
 		<!-- Booking Link -->
-		<div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-8">
-			<h2 class="text-lg font-semibold text-blue-900 mb-2">Your Booking Page</h2>
+		<div class="bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-lg p-4 mb-8">
+			<h2 class="text-lg font-semibold text-blue-900 dark:text-blue-200 mb-2">Your Booking Page</h2>
 			<div class="flex items-center gap-2">
 				<input
 					type="text"
 					readonly
 					value="{data.appUrl}/"
-					class="flex-1 px-3 py-2 bg-white border border-blue-300 rounded-md text-sm"
+					class="flex-1 px-3 py-2 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 border border-blue-300 dark:border-blue-800 rounded-md text-sm"
 				/>
 				<button
 					onclick={() => {
@@ -166,7 +168,7 @@
 		</div>
 
 		{#if cancelSuccess || rescheduleSuccess}
-			<div class="bg-green-50 border border-green-200 text-green-800 rounded-lg p-3 text-sm mb-4">
+			<div class="bg-green-50 dark:bg-green-950/60 border border-green-200 dark:border-green-800 text-green-800 dark:text-green-200 rounded-lg p-3 text-sm mb-4">
 				{cancelSuccess || rescheduleSuccess}
 			</div>
 		{/if}

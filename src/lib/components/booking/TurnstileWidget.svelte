@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { loadTurnstileScript, type TurnstileApi } from '$lib/utils/turnstile';
+	import { theme, type ResolvedTheme } from '$lib/stores/theme.svelte';
 
 	interface Props {
 		siteKey: string;
@@ -21,6 +22,32 @@
 	let containerEl = $state<HTMLDivElement | null>(null);
 	let widgetId = $state<string | undefined>(undefined);
 	let turnstileApi: TurnstileApi | null = null;
+	let renderedTheme: ResolvedTheme | null = null;
+
+	function renderWidget(api: TurnstileApi, widgetTheme: ResolvedTheme) {
+		if (!containerEl) return;
+		if (widgetId !== undefined) {
+			try {
+				api.remove(widgetId);
+			} catch {
+				// Ignore errors if widget was already unmounted
+			}
+			widgetId = undefined;
+		}
+		renderedTheme = widgetTheme;
+		widgetId = api.render(containerEl, {
+			sitekey: siteKey,
+			action,
+			theme: widgetTheme,
+			callback: (token: string) => onToken(token),
+			'expired-callback': () => onToken(''),
+			'timeout-callback': () => onToken(''),
+			'error-callback': () => {
+				onToken('');
+				onError?.('Human verification failed. Please retry.');
+			}
+		});
+	}
 
 	onMount(() => {
 		let cancelled = false;
@@ -29,18 +56,7 @@
 			.then((api) => {
 				if (cancelled || !containerEl) return;
 				turnstileApi = api;
-				widgetId = api.render(containerEl, {
-					sitekey: siteKey,
-					action,
-					theme: 'light',
-					callback: (token: string) => onToken(token),
-					'expired-callback': () => onToken(''),
-					'timeout-callback': () => onToken(''),
-					'error-callback': () => {
-						onToken('');
-						onError?.('Human verification failed. Please retry.');
-					}
-				});
+				renderWidget(api, theme.resolved);
 			})
 			.catch(() => {
 				if (cancelled) return;
@@ -52,6 +68,7 @@
 			cancelled = true;
 			const idToRemove = widgetId;
 			widgetId = undefined;
+			renderedTheme = null;
 			if (idToRemove !== undefined && (turnstileApi || window.turnstile)) {
 				try {
 					(turnstileApi || window.turnstile)?.remove(idToRemove);
@@ -61,6 +78,15 @@
 			}
 			onToken('');
 		};
+	});
+
+	$effect(() => {
+		const nextTheme = theme.resolved;
+		untrack(() => {
+			if (!turnstileApi || !containerEl || renderedTheme === nextTheme) return;
+			renderWidget(turnstileApi, nextTheme);
+			onToken('');
+		});
 	});
 
 	$effect(() => {

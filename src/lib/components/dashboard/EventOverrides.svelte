@@ -83,41 +83,41 @@
 		JSON.stringify(schedule.map(({ day, enabled, startTime, endTime }) => ({ day, enabled, startTime, endTime })))
 	);
 	const inputClass =
-		'w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent';
+		'w-full px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 border border-gray-300 dark:border-gray-700 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent';
 </script>
 
-<div class="border-t border-gray-200 pt-6">
-	<h3 class="text-sm font-medium text-gray-900 mb-4">Booking Rules</h3>
+<div class="border-t border-gray-200 dark:border-gray-800 pt-6">
+	<h3 class="text-sm font-medium text-gray-900 dark:text-gray-100 mb-4">Booking Rules</h3>
 
 	<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
 		<div>
-			<label for="buffer_minutes" class="block text-sm font-medium text-gray-700 mb-2">Buffer (minutes)</label>
+			<label for="buffer_minutes" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Buffer (minutes)</label>
 			<input type="number" id="buffer_minutes" name="buffer_minutes" min="0" max="240" step="5" bind:value={buffer} class={inputClass} />
-			<p class="text-xs text-gray-500 mt-1">Free time kept before and after other events</p>
+			<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Free time kept before and after other events</p>
 		</div>
 		<div>
-			<label for="min_notice_minutes" class="block text-sm font-medium text-gray-700 mb-2">Minimum notice (minutes)</label>
+			<label for="min_notice_minutes" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Minimum notice (minutes)</label>
 			<input type="number" id="min_notice_minutes" name="min_notice_minutes" min="0" step="15" placeholder="None" bind:value={minNotice} class={inputClass} />
-			<p class="text-xs text-gray-500 mt-1">Empty means no minimum</p>
+			<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Empty means no minimum</p>
 		</div>
 		<div>
-			<label for="max_advance_days" class="block text-sm font-medium text-gray-700 mb-2">Booking window (days)</label>
+			<label for="max_advance_days" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Booking window (days)</label>
 			<input type="number" id="max_advance_days" name="max_advance_days" min="1" max="365" placeholder="60" bind:value={maxAdvance} class={inputClass} />
-			<p class="text-xs text-gray-500 mt-1">Empty means 60 days</p>
+			<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Empty means 60 days</p>
 		</div>
 	</div>
 
 	<div class="flex items-center mb-4">
-		<input type="checkbox" id="custom_hours" name="custom_hours" bind:checked={customHours} class="h-4 w-4 text-blue-600 rounded border-gray-300" />
-		<label for="custom_hours" class="ml-2 text-sm text-gray-700">
+		<input type="checkbox" id="custom_hours" name="custom_hours" bind:checked={customHours} class="h-4 w-4 text-blue-600 rounded border-gray-300 dark:border-gray-600 dark:bg-gray-800" />
+		<label for="custom_hours" class="ml-2 text-sm text-gray-700 dark:text-gray-300">
 			Use custom hours for this event type (instead of your global availability)
 		</label>
 	</div>
 
 	{#if hasGoogle}
 		<div class="flex items-center mb-4">
-			<input type="checkbox" id="custom_google_calendars" name="custom_google_calendars" bind:checked={customCalendars} class="h-4 w-4 text-blue-600 rounded border-gray-300" />
-			<label for="custom_google_calendars" class="ml-2 text-sm text-gray-700">
+			<input type="checkbox" id="custom_google_calendars" name="custom_google_calendars" bind:checked={customCalendars} class="h-4 w-4 text-blue-600 rounded border-gray-300 dark:border-gray-600 dark:bg-gray-800" />
+			<label for="custom_google_calendars" class="ml-2 text-sm text-gray-700 dark:text-gray-300">
 				Only check specific Google calendars for this event type (instead of your global selection)
 			</label>
 		</div>
@@ -125,17 +125,17 @@
 		{#if customCalendars}
 			<div class="mb-4 space-y-1">
 				{#if calendarsLoading}
-					<p class="text-sm text-gray-500">Loading calendars...</p>
+					<p class="text-sm text-gray-500 dark:text-gray-400">Loading calendars...</p>
 				{:else if calendarsError}
-					<p class="text-sm text-red-600">{calendarsError}</p>
+					<p class="text-sm text-red-600 dark:text-red-400">{calendarsError}</p>
 				{:else}
 					{#each googleCalendars as cal (cal.id)}
-						<label class="flex items-center gap-2 text-sm text-gray-700">
-							<input type="checkbox" value={cal.id} bind:group={selectedCalendars} class="h-4 w-4 text-blue-600 rounded border-gray-300" />
+						<label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+							<input type="checkbox" value={cal.id} bind:group={selectedCalendars} class="h-4 w-4 text-blue-600 rounded border-gray-300 dark:border-gray-600 dark:bg-gray-800" />
 							{cal.summary}{cal.primary ? ' (primary)' : ''}
 						</label>
 					{/each}
-					<p class="text-xs text-gray-500 mt-1">Events in calendars you leave unchecked will not block times for this event type</p>
+					<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Events in calendars you leave unchecked will not block times for this event type</p>
 				{/if}
 			</div>
 			<input type="hidden" name="google_calendar_ids" value={calendarIdsJson} />
@@ -146,16 +146,16 @@
 		<div class="space-y-2">
 			{#each schedule as row (row.day)}
 				<div class="flex items-center gap-3">
-					<label class="flex items-center gap-2 w-32 text-sm text-gray-700">
-						<input type="checkbox" bind:checked={row.enabled} class="h-4 w-4 text-blue-600 rounded border-gray-300" />
+					<label class="flex items-center gap-2 w-32 text-sm text-gray-700 dark:text-gray-300">
+						<input type="checkbox" bind:checked={row.enabled} class="h-4 w-4 text-blue-600 rounded border-gray-300 dark:border-gray-600 dark:bg-gray-800" />
 						{row.name}
 					</label>
 					{#if row.enabled}
-						<input type="time" bind:value={row.startTime} aria-label="{row.name} start" class="px-2 py-1 border border-gray-300 rounded-md" />
-						<span class="text-gray-400">to</span>
-						<input type="time" bind:value={row.endTime} aria-label="{row.name} end" class="px-2 py-1 border border-gray-300 rounded-md" />
+						<input type="time" bind:value={row.startTime} aria-label="{row.name} start" class="px-2 py-1 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-300 dark:border-gray-700 rounded-md" />
+						<span class="text-gray-400 dark:text-gray-500">to</span>
+						<input type="time" bind:value={row.endTime} aria-label="{row.name} end" class="px-2 py-1 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-300 dark:border-gray-700 rounded-md" />
 					{:else}
-						<span class="text-sm text-gray-400">Unavailable</span>
+						<span class="text-sm text-gray-400 dark:text-gray-500">Unavailable</span>
 					{/if}
 				</div>
 			{/each}

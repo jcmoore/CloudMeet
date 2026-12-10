@@ -46,13 +46,13 @@
 	});
 </script>
 
-<div class="border border-gray-300 rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent">
+<div class="border border-gray-300 dark:border-gray-700 rounded-md overflow-hidden focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-transparent bg-white dark:bg-gray-900">
 	<!-- Toolbar -->
-	<div class="flex items-center gap-1 p-2 bg-gray-50 border-b border-gray-300">
+	<div class="flex items-center gap-1 p-2 bg-gray-50 dark:bg-gray-800 border-b border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300">
 		<button
 			type="button"
 			onclick={() => execCommand('bold')}
-			class="p-1.5 rounded hover:bg-gray-200 transition"
+			class="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition"
 			title="Bold"
 		>
 			<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -63,7 +63,7 @@
 		<button
 			type="button"
 			onclick={() => execCommand('italic')}
-			class="p-1.5 rounded hover:bg-gray-200 transition"
+			class="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition"
 			title="Italic"
 		>
 			<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -75,7 +75,7 @@
 		<button
 			type="button"
 			onclick={() => execCommand('underline')}
-			class="p-1.5 rounded hover:bg-gray-200 transition"
+			class="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition"
 			title="Underline"
 		>
 			<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -83,11 +83,11 @@
 				<line x1="4" y1="21" x2="20" y2="21"></line>
 			</svg>
 		</button>
-		<div class="w-px h-5 bg-gray-300 mx-1"></div>
+		<div class="w-px h-5 bg-gray-300 dark:bg-gray-700 mx-1"></div>
 		<button
 			type="button"
 			onclick={() => execCommand('insertUnorderedList')}
-			class="p-1.5 rounded hover:bg-gray-200 transition"
+			class="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition"
 			title="Bullet List"
 		>
 			<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -102,7 +102,7 @@
 		<button
 			type="button"
 			onclick={() => execCommand('insertOrderedList')}
-			class="p-1.5 rounded hover:bg-gray-200 transition"
+			class="p-1.5 rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition"
 			title="Numbered List"
 		>
 			<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -123,7 +123,7 @@
 		oninput={updateValue}
 		onpaste={handlePaste}
 		ondrop={(e) => e.preventDefault()}
-		class="min-h-[120px] p-3 outline-none prose prose-sm max-w-none"
+		class="min-h-[120px] p-3 outline-none prose prose-sm dark:prose-invert max-w-none text-gray-900 dark:text-gray-100"
 		data-placeholder={placeholder}
 	></div>
 </div>
@@ -133,6 +133,10 @@
 		content: attr(data-placeholder);
 		color: #9ca3af;
 		pointer-events: none;
+	}
+
+	:global(.dark) [contenteditable]:empty:before {
+		color: #6b7280;
 	}
 
 	[contenteditable] :global(ul),

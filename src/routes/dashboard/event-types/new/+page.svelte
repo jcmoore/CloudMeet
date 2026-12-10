@@ -3,6 +3,7 @@
 	import type { PageData, ActionData } from './$types';
 	import SimpleWysiwyg from '$lib/components/SimpleWysiwyg.svelte';
 	import EventOverrides from '$lib/components/dashboard/EventOverrides.svelte';
+	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -107,32 +108,33 @@
 	}
 </script>
 
-<div class="min-h-screen bg-gray-50">
+<div class="min-h-screen bg-gray-50 dark:bg-gray-950 transition-colors">
 	<!-- Header -->
-	<header class="bg-white shadow-sm">
-		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+	<header class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shadow-sm">
+		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4">
 			<div class="flex items-center gap-4">
-				<a href="/dashboard" class="text-gray-600 hover:text-gray-900">
+				<a href="/dashboard" class="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100">
 					← Back to Dashboard
 				</a>
-				<h1 class="text-2xl font-bold text-gray-900">Create Event Type</h1>
+				<h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">Create Event Type</h1>
 			</div>
+			<ThemeToggle />
 		</div>
 	</header>
 
 	<main class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 		{#if form?.error}
-			<div class="bg-red-50 border border-red-200 text-red-800 rounded-lg p-4 mb-6">
+			<div class="bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-800 dark:text-red-200 rounded-lg p-4 mb-6">
 				Error: {form.error}
 			</div>
 		{/if}
 
-		<div class="bg-white rounded-lg shadow-sm p-6">
+		<div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg shadow-sm p-6">
 			<form method="POST" use:enhance={handleSubmit}>
 				<div class="space-y-6">
 					<!-- Event Name -->
 					<div>
-						<label for="name" class="block text-sm font-medium text-gray-700 mb-2">
+						<label for="name" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
 							Event Name *
 						</label>
 						<input
@@ -142,13 +144,13 @@
 							bind:value={name}
 							required
 							placeholder="e.g., 30 Minute Meeting"
-							class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+							class="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 						/>
 					</div>
 
 					<!-- Slug -->
 					<div>
-						<label for="slug" class="block text-sm font-medium text-gray-700 mb-2">
+						<label for="slug" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
 							URL Slug *
 						</label>
 						<input
@@ -159,16 +161,16 @@
 							required
 							pattern="[a-z0-9\-]+"
 							placeholder="e.g., 30min"
-							class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+							class="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 						/>
-						<p class="text-xs text-gray-500 mt-1">
+						<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
 							Only lowercase letters, numbers, and hyphens. This will be part of your booking URL.
 						</p>
 					</div>
 
 					<!-- Duration -->
 					<div>
-						<label for="duration" class="block text-sm font-medium text-gray-700 mb-2">
+						<label for="duration" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
 							Duration (minutes) *
 						</label>
 						<select
@@ -176,7 +178,7 @@
 							name="duration"
 							bind:value={duration}
 							required
-							class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+							class="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 						>
 							<option value={15}>15 minutes</option>
 							<option value={30}>30 minutes</option>
@@ -189,7 +191,7 @@
 
 					<!-- Description -->
 					<div>
-						<label for="description" class="block text-sm font-medium text-gray-700 mb-2">
+						<label for="description" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
 							Description
 						</label>
 						<SimpleWysiwyg
@@ -201,15 +203,15 @@
 
 					<!-- Cover Image -->
 					<div>
-						<label class="block text-sm font-medium text-gray-700 mb-2">
+						<label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
 							Cover Image
 						</label>
-						<p class="text-xs text-gray-500 mb-3">
+						<p class="text-xs text-gray-500 dark:text-gray-400 mb-3">
 							This image will be displayed at the top of your booking page
 						</p>
 
 						{#if coverImage}
-							<div class="relative mb-3 p-4 bg-gray-100 rounded-lg">
+							<div class="relative mb-3 p-4 bg-gray-100 dark:bg-gray-800 rounded-lg">
 								<img
 									src={coverImage}
 									alt="Cover preview"
@@ -227,7 +229,7 @@
 							</div>
 						{/if}
 
-						<label class="flex items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition {coverImage ? 'hidden' : ''}">
+						<label class="flex items-center justify-center w-full h-32 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-lg cursor-pointer hover:border-blue-500 dark:hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 transition {coverImage ? 'hidden' : ''}">
 							<input
 								type="file"
 								accept="image/*"
@@ -236,17 +238,17 @@
 								disabled={uploadingCover}
 							/>
 							{#if uploadingCover}
-								<div class="flex items-center gap-2 text-gray-500">
+								<div class="flex items-center gap-2 text-gray-500 dark:text-gray-400">
 									<div class="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
 									<span>Uploading...</span>
 								</div>
 							{:else}
 								<div class="text-center">
-									<svg class="w-8 h-8 mx-auto text-gray-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+									<svg class="w-8 h-8 mx-auto text-gray-400 dark:text-gray-500 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 										<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
 									</svg>
-									<p class="text-sm text-gray-500">Click to upload cover image</p>
-									<p class="text-xs text-gray-400">Max 2MB</p>
+									<p class="text-sm text-gray-500 dark:text-gray-400">Click to upload cover image</p>
+									<p class="text-xs text-gray-400 dark:text-gray-500">Max 2MB</p>
 								</div>
 							{/if}
 						</label>
@@ -255,19 +257,19 @@
 
 					<!-- Calendar Settings -->
 					{#if hasGoogle || hasOutlook}
-						<div class="border-t border-gray-200 pt-6">
-							<h3 class="text-sm font-medium text-gray-900 mb-4">Calendar Settings</h3>
+						<div class="border-t border-gray-200 dark:border-gray-800 pt-6">
+							<h3 class="text-sm font-medium text-gray-900 dark:text-gray-100 mb-4">Calendar Settings</h3>
 
 							<!-- Show current global settings -->
-							<div class="mb-4 p-3 bg-gray-50 rounded-lg text-sm">
-								<p class="text-gray-600 mb-1">
+							<div class="mb-4 p-3 bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 rounded-lg text-sm">
+								<p class="text-gray-600 dark:text-gray-300 mb-1">
 									<span class="font-medium">Check availability from:</span> {getAvailabilityLabel(getDefaultAvailability())}
 								</p>
-								<p class="text-gray-600">
+								<p class="text-gray-600 dark:text-gray-300">
 									<span class="font-medium">Send invite via:</span> {getInviteLabel(getDefaultInviteCalendar())}
 								</p>
-								<p class="text-xs text-gray-500 mt-2">
-									These are your global settings. <a href="/dashboard" class="text-blue-600 hover:underline">Change in Dashboard</a>
+								<p class="text-xs text-gray-500 dark:text-gray-400 mt-2">
+									These are your global settings. <a href="/dashboard" class="text-blue-600 dark:text-blue-400 hover:underline">Change in Dashboard</a>
 								</p>
 							</div>
 
@@ -278,9 +280,9 @@
 									id="override_calendar_settings"
 									name="override_calendar_settings"
 									bind:checked={overrideCalendarSettings}
-									class="h-4 w-4 text-blue-600 rounded border-gray-300"
+									class="h-4 w-4 text-blue-600 rounded border-gray-300 dark:border-gray-700 dark:bg-gray-800"
 								/>
-								<label for="override_calendar_settings" class="ml-2 text-sm text-gray-700">
+								<label for="override_calendar_settings" class="ml-2 text-sm text-gray-700 dark:text-gray-300">
 									Override global calendar settings for this event type
 								</label>
 							</div>
@@ -288,14 +290,14 @@
 							{#if overrideCalendarSettings}
 								<!-- Availability Calendars -->
 								<div class="mb-4">
-									<label for="availability_calendars" class="block text-sm font-medium text-gray-700 mb-2">
+									<label for="availability_calendars" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
 										Check availability from
 									</label>
 									<select
 										id="availability_calendars"
 										name="availability_calendars"
 										bind:value={availabilityCalendars}
-										class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+										class="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 									>
 										{#if hasGoogle && hasOutlook}
 											<option value="both">Both Google & Outlook calendars</option>
@@ -307,21 +309,21 @@
 											<option value="outlook">Outlook Calendar only</option>
 										{/if}
 									</select>
-									<p class="text-xs text-gray-500 mt-1">
+									<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
 										Which calendars to check when showing available time slots
 									</p>
 								</div>
 
 								<!-- Invite Calendar -->
 								<div>
-									<label for="invite_calendar" class="block text-sm font-medium text-gray-700 mb-2">
+									<label for="invite_calendar" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
 										Send calendar invite via
 									</label>
 									<select
 										id="invite_calendar"
 										name="invite_calendar"
 										bind:value={inviteCalendar}
-										class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+										class="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 									>
 										{#if hasGoogle}
 											<option value="google">Google Calendar (with Google Meet)</option>
@@ -330,16 +332,16 @@
 											<option value="outlook">Outlook Calendar (with Microsoft Teams)</option>
 										{/if}
 									</select>
-									<p class="text-xs text-gray-500 mt-1">
+									<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
 										The attendee will receive an invite from this calendar with the meeting link
 									</p>
 								</div>
 							{/if}
 						</div>
 					{:else}
-						<div class="border-t border-gray-200 pt-6">
-							<p class="text-sm text-gray-500">
-								Connect a calendar in <a href="/dashboard" class="text-blue-600 hover:underline">Dashboard Settings</a> to configure calendar options.
+						<div class="border-t border-gray-200 dark:border-gray-800 pt-6">
+							<p class="text-sm text-gray-500 dark:text-gray-400">
+								Connect a calendar in <a href="/dashboard" class="text-blue-600 dark:text-blue-400 hover:underline">Dashboard Settings</a> to configure calendar options.
 							</p>
 						</div>
 					{/if}
@@ -353,9 +355,9 @@
 							id="is_active"
 							name="is_active"
 							bind:checked={isActive}
-							class="h-4 w-4 text-blue-600 rounded border-gray-300"
+							class="h-4 w-4 text-blue-600 rounded border-gray-300 dark:border-gray-700 dark:bg-gray-800"
 						/>
-						<label for="is_active" class="ml-2 text-sm text-gray-700">
+						<label for="is_active" class="ml-2 text-sm text-gray-700 dark:text-gray-300">
 							Active (allow people to book this event type)
 						</label>
 					</div>
@@ -371,7 +373,7 @@
 						</button>
 						<a
 							href="/dashboard"
-							class="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition"
+							class="px-6 py-2 bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-700 transition"
 						>
 							Cancel
 						</a>

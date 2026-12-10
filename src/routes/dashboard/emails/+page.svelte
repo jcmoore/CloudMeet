@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 
 	interface EmailTemplate {
 		template_type: string;
@@ -142,33 +143,34 @@
 	}
 </script>
 
-<div class="min-h-screen bg-gray-50">
+<div class="min-h-screen bg-gray-50 dark:bg-gray-950 transition-colors">
 	<!-- Header -->
-	<header class="bg-white shadow-sm">
-		<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+	<header class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shadow-sm">
+		<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4">
 			<div class="flex items-center gap-4">
-				<a href="/dashboard" class="text-gray-500 hover:text-gray-700">
+				<a href="/dashboard" aria-label="Back to dashboard" class="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
 					<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path>
 					</svg>
 				</a>
 				<div>
-					<h1 class="text-2xl font-bold text-gray-900">Email Settings</h1>
-					<p class="text-sm text-gray-600">Manage your automated email notifications</p>
+					<h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">Email Settings</h1>
+					<p class="text-sm text-gray-600 dark:text-gray-400">Manage your automated email notifications</p>
 				</div>
 			</div>
+			<ThemeToggle />
 		</div>
 	</header>
 
 	<main class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 		{#if error}
-			<div class="bg-red-50 border border-red-200 text-red-800 rounded-lg p-4 mb-6">
+			<div class="bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-800 dark:text-red-200 rounded-lg p-4 mb-6">
 				{error}
 			</div>
 		{/if}
 
 		{#if success}
-			<div class="bg-green-50 border border-green-200 text-green-800 rounded-lg p-4 mb-6">
+			<div class="bg-green-50 dark:bg-green-950/50 border border-green-200 dark:border-green-900 text-green-800 dark:text-green-200 rounded-lg p-4 mb-6">
 				{success}
 			</div>
 		{/if}
@@ -179,12 +181,12 @@
 			</div>
 		{:else}
 			<!-- Google Calendar Notice -->
-			<div class="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
+			<div class="bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-900 rounded-lg p-4 mb-6">
 				<div class="flex gap-3">
-					<svg class="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<svg class="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
 					</svg>
-					<div class="text-sm text-green-800">
+					<div class="text-sm text-green-800 dark:text-green-200">
 						<p class="font-medium mb-1">Calendar Notifications</p>
 						<p>Your attendees will always receive calendar invitations with meeting details and video call links (Google Meet or Microsoft Teams). The emails below are <strong>additional</strong> custom notifications you can send.</p>
 					</div>
@@ -192,46 +194,46 @@
 			</div>
 
 			<!-- Info Box -->
-			<div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+			<div class="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-lg p-4 mb-6">
 				<div class="flex gap-3">
-					<svg class="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<svg class="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
 					</svg>
-					<div class="text-sm text-blue-800">
+					<div class="text-sm text-blue-800 dark:text-blue-200">
 						<p class="font-medium mb-1">Email Variables</p>
 						<p>You can use these variables in your subject lines:</p>
-						<code class="text-xs bg-blue-100 px-1 py-0.5 rounded">{'{event_name}'}</code>,
-						<code class="text-xs bg-blue-100 px-1 py-0.5 rounded">{'{host_name}'}</code>,
-						<code class="text-xs bg-blue-100 px-1 py-0.5 rounded">{'{attendee_name}'}</code>,
-						<code class="text-xs bg-blue-100 px-1 py-0.5 rounded">{'{date}'}</code>,
-						<code class="text-xs bg-blue-100 px-1 py-0.5 rounded">{'{time}'}</code>
+						<code class="text-xs bg-blue-100 dark:bg-blue-900/60 text-blue-900 dark:text-blue-100 px-1 py-0.5 rounded">{'{event_name}'}</code>,
+						<code class="text-xs bg-blue-100 dark:bg-blue-900/60 text-blue-900 dark:text-blue-100 px-1 py-0.5 rounded">{'{host_name}'}</code>,
+						<code class="text-xs bg-blue-100 dark:bg-blue-900/60 text-blue-900 dark:text-blue-100 px-1 py-0.5 rounded">{'{attendee_name}'}</code>,
+						<code class="text-xs bg-blue-100 dark:bg-blue-900/60 text-blue-900 dark:text-blue-100 px-1 py-0.5 rounded">{'{date}'}</code>,
+						<code class="text-xs bg-blue-100 dark:bg-blue-900/60 text-blue-900 dark:text-blue-100 px-1 py-0.5 rounded">{'{time}'}</code>
 					</div>
 				</div>
 			</div>
 
 			<!-- Notification Emails -->
 			<div class="mb-8">
-				<h2 class="text-lg font-semibold text-gray-900 mb-4">Booking Notifications</h2>
+				<h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Booking Notifications</h2>
 				<div class="space-y-3">
 					{#each templates.filter(t => !t.template_type.startsWith('reminder_')) as template}
-						<div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+						<div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
 							<div class="p-4">
 								<div class="flex items-center justify-between">
 									<div class="flex items-center gap-3">
-										<div class="p-2 bg-gray-100 rounded-lg">
-											<svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+										<div class="p-2 bg-gray-100 dark:bg-gray-800 rounded-lg">
+											<svg class="w-5 h-5 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d={getTemplateIcon(template.template_type)}></path>
 											</svg>
 										</div>
 										<div>
-											<h3 class="font-medium text-gray-900">{template.name}</h3>
-											<p class="text-sm text-gray-500">{template.description}</p>
+											<h3 class="font-medium text-gray-900 dark:text-gray-100">{template.name}</h3>
+											<p class="text-sm text-gray-500 dark:text-gray-400">{template.description}</p>
 										</div>
 									</div>
 									<div class="flex items-center gap-3">
 										<button
 											onclick={() => expandedTemplate = expandedTemplate === template.template_type ? null : template.template_type}
-											class="text-sm text-blue-600 hover:text-blue-700"
+											class="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
 										>
 											{expandedTemplate === template.template_type ? 'Close' : 'Edit'}
 										</button>
@@ -243,44 +245,44 @@
 												disabled={saving === template.template_type}
 												class="sr-only peer"
 											/>
-											<div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+											<div class="w-11 h-6 bg-gray-200 dark:bg-gray-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 dark:after:border-gray-600 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
 										</label>
 									</div>
 								</div>
 							</div>
 
 							{#if expandedTemplate === template.template_type}
-								<div class="border-t border-gray-200 p-4 bg-gray-50">
+								<div class="border-t border-gray-200 dark:border-gray-800 p-4 bg-gray-50 dark:bg-gray-950/60">
 									<div class="space-y-4">
 										<div>
-											<label class="block text-sm font-medium text-gray-700 mb-1">
+											<label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
 												Subject Line
 											</label>
 											<input
 												type="text"
 												bind:value={editSubjects[template.template_type]}
 												placeholder={template.default_subject}
-												class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+												class="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
 											/>
 										</div>
 
 										<div>
-											<label class="block text-sm font-medium text-gray-700 mb-1">
+											<label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
 												Custom Message (Optional)
 											</label>
 											<textarea
 												bind:value={editMessages[template.template_type]}
 												placeholder="Add a personal message that will appear in the email..."
 												rows="3"
-												class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+												class="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
 											></textarea>
-											<p class="text-xs text-gray-500 mt-1">This message will be added to the email template</p>
+											<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">This message will be added to the email template</p>
 										</div>
 
 										<div class="flex justify-end gap-2">
 											<button
 												onclick={() => expandedTemplate = null}
-												class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800"
+												class="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
 											>
 												Cancel
 											</button>
@@ -302,28 +304,28 @@
 
 			<!-- Reminder Emails -->
 			<div>
-				<h2 class="text-lg font-semibold text-gray-900 mb-4">Meeting Reminders</h2>
-				<p class="text-sm text-gray-600 mb-4">Automatically remind attendees before their scheduled meetings.</p>
+				<h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Meeting Reminders</h2>
+				<p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Automatically remind attendees before their scheduled meetings.</p>
 				<div class="space-y-3">
 					{#each templates.filter(t => t.template_type.startsWith('reminder_')) as template}
-						<div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+						<div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 overflow-hidden">
 							<div class="p-4">
 								<div class="flex items-center justify-between">
 									<div class="flex items-center gap-3">
-										<div class="p-2 bg-amber-100 rounded-lg">
-											<svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+										<div class="p-2 bg-amber-100 dark:bg-amber-900/50 rounded-lg">
+											<svg class="w-5 h-5 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 												<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d={getTemplateIcon(template.template_type)}></path>
 											</svg>
 										</div>
 										<div>
-											<h3 class="font-medium text-gray-900">{template.name}</h3>
-											<p class="text-sm text-gray-500">{template.description}</p>
+											<h3 class="font-medium text-gray-900 dark:text-gray-100">{template.name}</h3>
+											<p class="text-sm text-gray-500 dark:text-gray-400">{template.description}</p>
 										</div>
 									</div>
 									<div class="flex items-center gap-3">
 										<button
 											onclick={() => expandedTemplate = expandedTemplate === template.template_type ? null : template.template_type}
-											class="text-sm text-blue-600 hover:text-blue-700"
+											class="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
 										>
 											{expandedTemplate === template.template_type ? 'Close' : 'Edit'}
 										</button>
@@ -335,43 +337,43 @@
 												disabled={saving === template.template_type}
 												class="sr-only peer"
 											/>
-											<div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+											<div class="w-11 h-6 bg-gray-200 dark:bg-gray-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 dark:peer-focus:ring-blue-800 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 dark:after:border-gray-600 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
 										</label>
 									</div>
 								</div>
 							</div>
 
 							{#if expandedTemplate === template.template_type}
-								<div class="border-t border-gray-200 p-4 bg-gray-50">
+								<div class="border-t border-gray-200 dark:border-gray-800 p-4 bg-gray-50 dark:bg-gray-950/60">
 									<div class="space-y-4">
 										<div>
-											<label class="block text-sm font-medium text-gray-700 mb-1">
+											<label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
 												Subject Line
 											</label>
 											<input
 												type="text"
 												bind:value={editSubjects[template.template_type]}
 												placeholder={template.default_subject}
-												class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+												class="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
 											/>
 										</div>
 
 										<div>
-											<label class="block text-sm font-medium text-gray-700 mb-1">
+											<label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
 												Custom Message (Optional)
 											</label>
 											<textarea
 												bind:value={editMessages[template.template_type]}
 												placeholder="Add a personal message that will appear in the reminder..."
 												rows="3"
-												class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
+												class="w-full px-3 py-2 border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm"
 											></textarea>
 										</div>
 
 										<div class="flex justify-end gap-2">
 											<button
 												onclick={() => expandedTemplate = null}
-												class="px-4 py-2 text-sm text-gray-600 hover:text-gray-800"
+												class="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
 											>
 												Cancel
 											</button>
@@ -392,12 +394,12 @@
 			</div>
 
 			<!-- Note about reminders -->
-			<div class="mt-6 bg-amber-50 border border-amber-200 rounded-lg p-4">
+			<div class="mt-6 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg p-4">
 				<div class="flex gap-3">
-					<svg class="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<svg class="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
 					</svg>
-					<div class="text-sm text-amber-800">
+					<div class="text-sm text-amber-800 dark:text-amber-200">
 						<p class="font-medium">Reminder emails are processed every few minutes</p>
 						<p class="mt-1">Reminders are sent automatically based on your settings. Make sure your email configuration is set up correctly in your environment.</p>
 					</div>

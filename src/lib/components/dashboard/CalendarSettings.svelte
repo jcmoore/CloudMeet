@@ -119,23 +119,23 @@
 	}
 </script>
 
-<div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-	<h3 class="text-lg font-semibold text-gray-900 mb-2">Calendar Integrations</h3>
-	<p class="text-sm text-gray-600 mb-4">
+<div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-6">
+	<h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">Calendar Integrations</h3>
+	<p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
 		Connect your calendars to check availability and send invites.
 	</p>
 
 	{#if error}
-		<div class="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+		<div class="mb-4 p-3 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-300 text-sm">
 			{error}
 		</div>
 	{/if}
 
 	<div class="space-y-4">
 		<!-- Google Calendar -->
-		<div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+		<div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-800/70 rounded-lg">
 			<div class="flex items-center gap-3">
-				<div class="w-10 h-10 flex items-center justify-center bg-white rounded-lg shadow-sm">
+				<div class="w-10 h-10 flex items-center justify-center bg-white dark:bg-gray-900 rounded-lg shadow-sm">
 					<!-- Google Calendar icon -->
 					<svg class="w-6 h-6" viewBox="0 0 512 512" fill="none">
 						<path d="M390.736 121.264H121.264V390.736H390.736V121.264Z" fill="white"/>
@@ -149,12 +149,12 @@
 					</svg>
 				</div>
 				<div>
-					<h4 class="font-medium text-gray-900">Google Calendar</h4>
-					<p class="text-sm text-gray-600">
+					<h4 class="font-medium text-gray-900 dark:text-gray-100">Google Calendar</h4>
+					<p class="text-sm text-gray-600 dark:text-gray-400">
 						{#if user?.googleConnected}
-							<span class="text-green-600">Connected</span> <span class="text-gray-500">(via login)</span>
+							<span class="text-green-600 dark:text-green-400">Connected</span> <span class="text-gray-500 dark:text-gray-400">(via login)</span>
 						{:else}
-							<span class="text-gray-500">Not connected</span>
+							<span class="text-gray-500 dark:text-gray-400">Not connected</span>
 						{/if}
 					</p>
 				</div>
@@ -162,9 +162,9 @@
 		</div>
 
 		<!-- Outlook Calendar -->
-		<div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+		<div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-800/70 rounded-lg">
 			<div class="flex items-center gap-3">
-				<div class="w-10 h-10 flex items-center justify-center bg-white rounded-lg shadow-sm">
+				<div class="w-10 h-10 flex items-center justify-center bg-white dark:bg-gray-900 rounded-lg shadow-sm">
 					<!-- Microsoft Outlook icon -->
 					<svg class="w-6 h-6" viewBox="0 0 48 48">
 						<path fill="#40c4ff" d="M31.323,8.502L7.075,23.872l-2.085-3.29v-2.835c0-1.032,0.523-1.994,1.389-2.556l14.095-9.146c2.147-1.393,4.914-1.394,7.061-0.001L31.323,8.502z"/>
@@ -177,14 +177,14 @@
 					</svg>
 				</div>
 				<div>
-					<h4 class="font-medium text-gray-900">Outlook Calendar</h4>
+					<h4 class="font-medium text-gray-900 dark:text-gray-100">Outlook Calendar</h4>
 					<p class="text-sm">
 						{#if !outlookConfigured}
-							<span class="text-gray-500">Not configured</span>
+							<span class="text-gray-500 dark:text-gray-400">Not configured</span>
 						{:else if user?.outlookConnected}
-							<span class="text-green-600">Connected</span>
+							<span class="text-green-600 dark:text-green-400">Connected</span>
 						{:else}
-							<span class="text-gray-500">Not connected</span>
+							<span class="text-gray-500 dark:text-gray-400">Not connected</span>
 						{/if}
 					</p>
 				</div>
@@ -193,7 +193,7 @@
 				{#if user?.outlookConnected}
 					<button
 						onclick={disconnectOutlook}
-						class="px-3 py-1.5 text-sm font-medium text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg transition"
+						class="px-3 py-1.5 text-sm font-medium text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/60 rounded-lg transition"
 					>
 						Disconnect
 					</button>
@@ -211,22 +211,22 @@
 
 	<!-- Global Calendar Settings -->
 	{#if hasGoogle || hasOutlook}
-		<div class="mt-6 pt-6 border-t border-gray-200">
-			<h4 class="font-medium text-gray-900 mb-1">Default Calendar Settings</h4>
-			<p class="text-sm text-gray-600 mb-4">
+		<div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-800">
+			<h4 class="font-medium text-gray-900 dark:text-gray-100 mb-1">Default Calendar Settings</h4>
+			<p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
 				These settings apply to all event types unless overridden.
 			</p>
 
 			<div class="space-y-4">
 				<!-- Check availability from -->
 				<div>
-					<label for="availabilityCalendars" class="block text-sm font-medium text-gray-700 mb-1">
+					<label for="availabilityCalendars" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
 						Check availability from
 					</label>
 					<select
 						id="availabilityCalendars"
 						bind:value={availabilityCalendars}
-						class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+						class="w-full px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-300 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
 					>
 						{#if hasGoogle}
 							<option value="google">Google Calendar only</option>
@@ -243,33 +243,33 @@
 				<!-- Google Calendar Selection -->
 				{#if hasGoogle && (availabilityCalendars === 'google' || availabilityCalendars === 'both')}
 					<div>
-						<label class="block text-sm font-medium text-gray-700 mb-2">
+						<label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
 							Google calendars to check
 						</label>
 						{#if loadingCalendars}
-							<p class="text-sm text-gray-500">Loading calendars...</p>
+							<p class="text-sm text-gray-500 dark:text-gray-400">Loading calendars...</p>
 						{:else if googleCalendars.length === 0}
-							<p class="text-sm text-gray-500">No calendars found</p>
+							<p class="text-sm text-gray-500 dark:text-gray-400">No calendars found</p>
 						{:else}
-							<div class="space-y-2 max-h-48 overflow-y-auto border border-gray-200 rounded-lg p-3">
+							<div class="space-y-2 max-h-48 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg p-3 scrollbar-thin">
 								{#each googleCalendars as calendar}
 									<label class="flex items-center gap-2 cursor-pointer">
 										<input
 											type="checkbox"
 											checked={selectedCalendarIds.has(calendar.id)}
 											onchange={() => toggleCalendar(calendar.id)}
-											class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+											class="w-4 h-4 text-blue-600 border-gray-300 dark:border-gray-600 dark:bg-gray-800 rounded focus:ring-blue-500"
 										/>
-										<span class="text-sm text-gray-700">
+										<span class="text-sm text-gray-700 dark:text-gray-300">
 											{calendar.summary}
 											{#if calendar.primary}
-												<span class="text-xs text-gray-500">(Primary)</span>
+												<span class="text-xs text-gray-500 dark:text-gray-400">(Primary)</span>
 											{/if}
 										</span>
 									</label>
 								{/each}
 							</div>
-							<p class="text-xs text-gray-500 mt-1">
+							<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
 								Selected: {selectedCalendarIds.size} of {googleCalendars.length}
 							</p>
 						{/if}
@@ -278,13 +278,13 @@
 
 				<!-- Send calendar invite via -->
 				<div>
-					<label for="inviteCalendar" class="block text-sm font-medium text-gray-700 mb-1">
+					<label for="inviteCalendar" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
 						Send calendar invite via
 					</label>
 					<select
 						id="inviteCalendar"
 						bind:value={inviteCalendar}
-						class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+						class="w-full px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 border border-gray-300 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
 					>
 						{#if hasGoogle}
 							<option value="google">Google Calendar (Google Meet)</option>

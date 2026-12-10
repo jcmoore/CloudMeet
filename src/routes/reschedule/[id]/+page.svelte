@@ -2,6 +2,7 @@
 	import type { PageData } from './$types';
 	import TimezoneSelector from '$lib/components/TimezoneSelector.svelte';
 	import Footer from '$lib/components/Footer.svelte';
+	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 	import { createBrandColors } from '$lib/utils/colorUtils';
 	import { detectTimezone, getCurrentTime } from '$lib/constants/timezones';
 	import { formatDateLocal, formatSelectedDate } from '$lib/utils/dateFormatters';
@@ -158,32 +159,36 @@
 </svelte:head>
 
 <div
-	class="min-h-screen bg-gray-100 flex flex-col items-center justify-center p-4"
+	class="min-h-screen bg-gray-100 dark:bg-gray-950 flex flex-col items-center justify-center p-4 relative transition-colors"
 	style="--brand-color: {brandColor}; --brand-light: {colors.light}; --brand-lighter: {colors.lighter}; --brand-dark: {colors.dark}; --brand-rgb: {colors.rgb.r}, {colors.rgb.g}, {colors.rgb.b};"
 >
+	<div class="fixed top-4 right-4 z-30">
+		<ThemeToggle />
+	</div>
+
 	{#if rescheduleStatus === 'success'}
 		<!-- Success Screen -->
-		<div class="bg-white rounded-2xl shadow-lg p-8 max-w-md w-full">
+		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg p-8 max-w-md w-full">
 			<div class="text-center">
-				<div class="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-					<svg class="w-10 h-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+				<div class="w-20 h-20 bg-green-100 dark:bg-green-900/40 rounded-full flex items-center justify-center mx-auto mb-6">
+					<svg class="w-10 h-10 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
 					</svg>
 				</div>
-				<h1 class="text-2xl font-semibold text-gray-900 mb-2">Meeting Rescheduled!</h1>
-				<p class="text-gray-600 mb-8">Your meeting has been rescheduled. A calendar update has been sent to your email.</p>
+				<h1 class="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-2">Meeting Rescheduled!</h1>
+				<p class="text-gray-600 dark:text-gray-400 mb-8">Your meeting has been rescheduled. A calendar update has been sent to your email.</p>
 
-				<div class="bg-gray-50 rounded-lg p-6 text-left mb-6">
-					<h3 class="font-semibold text-gray-900 mb-4">{data.booking.eventName}</h3>
+				<div class="bg-gray-50 dark:bg-gray-800/60 border border-transparent dark:border-gray-700 rounded-lg p-6 text-left mb-6">
+					<h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-4">{data.booking.eventName}</h3>
 					<div class="space-y-3 text-sm">
 						<div class="flex items-start gap-3">
 							<svg class="w-5 h-5 text-gray-400 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
 							</svg>
 							<div>
-								<p class="text-gray-900 font-medium">New Time</p>
-								<p class="text-gray-700">{selectedSlot ? formatTimeRange(selectedSlot.start, selectedSlot.end) : ''}</p>
-								<p class="text-gray-500">{selectedDate ? formatSelectedDate(selectedDate) : ''}</p>
+								<p class="text-gray-900 dark:text-gray-100 font-medium">New Time</p>
+								<p class="text-gray-700 dark:text-gray-300">{selectedSlot ? formatTimeRange(selectedSlot.start, selectedSlot.end) : ''}</p>
+								<p class="text-gray-500 dark:text-gray-400">{selectedDate ? formatSelectedDate(selectedDate) : ''}</p>
 							</div>
 						</div>
 						{#if newMeetingUrl}
@@ -201,14 +206,14 @@
 		<Footer class="mt-6" />
 	{:else}
 		<!-- Reschedule Form - matching main booking page layout -->
-		<div class="bg-white rounded-2xl shadow-lg overflow-hidden flex transition-all duration-300 ease-in-out" style="width: {selectedDate ? '920px' : '650px'}">
+		<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-2xl shadow-lg overflow-hidden flex transition-all duration-300 ease-in-out" style="width: {selectedDate ? '920px' : '650px'}">
 			<!-- Left Sidebar -->
-			<div class="w-72 border-r border-gray-200 flex flex-col flex-shrink-0">
+			<div class="w-72 border-r border-gray-200 dark:border-gray-800 flex flex-col flex-shrink-0">
 				{#if data.booking.coverImage}
 					<div class="p-6 pb-4 flex justify-center">
 						<img src={data.booking.coverImage} alt="" class="max-h-16 w-auto object-contain" />
 					</div>
-					<div class="border-b border-gray-200 mx-6"></div>
+					<div class="border-b border-gray-200 dark:border-gray-800 mx-6"></div>
 				{/if}
 
 				<div class="flex-1 p-6">
@@ -220,11 +225,11 @@
 								{data.booking.hostName?.charAt(0) || 'H'}
 							</div>
 						{/if}
-						<p class="text-sm font-medium text-gray-600 mb-1">{data.booking.hostName}</p>
-						<h1 class="text-2xl font-bold text-gray-900">{data.booking.eventName}</h1>
+						<p class="text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">{data.booking.hostName}</p>
+						<h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">{data.booking.eventName}</h1>
 					</div>
 
-					<div class="space-y-4 text-sm text-gray-600">
+					<div class="space-y-4 text-sm text-gray-600 dark:text-gray-400">
 						<div class="flex items-center gap-3">
 							<svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
@@ -240,21 +245,21 @@
 					</div>
 
 					<!-- Current booking info -->
-					<div class="mt-6 pt-6 border-t border-gray-200">
-						<p class="text-xs font-semibold text-gray-500 uppercase mb-2">Current booking</p>
-						<div class="bg-red-50 rounded-lg p-3 text-sm">
-							<p class="font-medium text-red-900">{formatOriginalDateTime(data.booking.startTime)}</p>
-							<p class="text-red-700">{data.booking.attendeeName}</p>
-							<p class="text-red-600 text-xs">{data.booking.attendeeEmail}</p>
+					<div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-800">
+						<p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-2">Current booking</p>
+						<div class="bg-red-50 dark:bg-red-950/50 border border-transparent dark:border-red-900/60 rounded-lg p-3 text-sm">
+							<p class="font-medium text-red-900 dark:text-red-200">{formatOriginalDateTime(data.booking.startTime)}</p>
+							<p class="text-red-700 dark:text-red-300">{data.booking.attendeeName}</p>
+							<p class="text-red-600 dark:text-red-400 text-xs">{data.booking.attendeeEmail}</p>
 						</div>
 					</div>
 
 					{#if selectedSlot}
 						<div class="mt-4">
-							<p class="text-xs font-semibold text-gray-500 uppercase mb-2">New time</p>
-							<div class="bg-green-50 rounded-lg p-3 text-sm">
-								<p class="font-medium text-green-900">{formatTime(selectedSlot.start)} - {formatTime(selectedSlot.end)}</p>
-								<p class="text-green-700">{selectedDate ? formatSelectedDate(selectedDate) : ''}</p>
+							<p class="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-2">New time</p>
+							<div class="bg-green-50 dark:bg-green-950/50 border border-transparent dark:border-green-900/60 rounded-lg p-3 text-sm">
+								<p class="font-medium text-green-900 dark:text-green-200">{formatTime(selectedSlot.start)} - {formatTime(selectedSlot.end)}</p>
+								<p class="text-green-700 dark:text-green-300">{selectedDate ? formatSelectedDate(selectedDate) : ''}</p>
 							</div>
 						</div>
 					{/if}
@@ -264,14 +269,14 @@
 			<!-- Main Content -->
 			<div class="flex-1 p-6">
 				{#if rescheduleError}
-					<div class="bg-red-50 border border-red-200 text-red-800 rounded-lg p-4 mb-6 max-w-2xl">
+					<div class="bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-800 dark:text-red-200 rounded-lg p-4 mb-6 max-w-2xl">
 						{rescheduleError}
 					</div>
 				{/if}
 
 				<div class="flex items-stretch">
 					<div class="w-80">
-						<h2 class="text-xl font-semibold text-gray-900 mb-6">Select a New Date & Time</h2>
+						<h2 class="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-6">Select a New Date & Time</h2>
 
 						<BookingCalendar
 							{currentMonth}
@@ -287,11 +292,11 @@
 
 						<!-- Timezone selector -->
 						<div class="mt-6 relative">
-							<p class="text-sm font-semibold text-gray-900 mb-2">Time zone</p>
+							<p class="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">Time zone</p>
 							<button
 								type="button"
 								onclick={() => showTimezoneDropdown = !showTimezoneDropdown}
-								class="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 transition"
+								class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition"
 							>
 								<svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
@@ -313,8 +318,8 @@
 					</div>
 
 					{#if selectedDate}
-						<div class="w-52 ml-6 border-l border-gray-200 pl-6 flex flex-col" style="max-height: 400px;">
-							<h3 class="text-sm font-medium text-gray-500 mb-4 flex-shrink-0">
+						<div class="w-52 ml-6 border-l border-gray-200 dark:border-gray-800 pl-6 flex flex-col" style="max-height: 400px;">
+							<h3 class="text-sm font-medium text-gray-500 dark:text-gray-400 mb-4 flex-shrink-0">
 								{formatSelectedDate(selectedDate).split(',')[0]}
 							</h3>
 							{#if loading}
@@ -322,20 +327,19 @@
 									<div class="animate-spin rounded-full h-8 w-8 border-2 border-t-transparent" style="border-color: var(--brand-color); border-top-color: transparent"></div>
 								</div>
 							{:else if availableSlots.length === 0}
-								<p class="text-sm text-gray-500 py-4">No available times</p>
+								<p class="text-sm text-gray-500 dark:text-gray-400 py-4">No available times</p>
 							{:else}
 								<div class="space-y-2 overflow-y-auto flex-1 pr-2 pb-2 scrollbar-thin">
 									{#each availableSlots as slot}
 										{#if selectedSlot === slot}
-											<button type="button" class="w-full py-2.5 px-3 border-2 border-gray-900 bg-gray-900 text-white rounded-lg text-sm font-semibold">
+											<button type="button" class="w-full py-2.5 px-3 border-2 border-gray-900 dark:border-gray-600 bg-gray-900 dark:bg-gray-700 text-white rounded-lg text-sm font-semibold">
 												{formatTime(slot.start)}
 											</button>
 										{:else}
 											<button
 												type="button"
 												onclick={() => selectSlot(slot)}
-												class="w-full py-2.5 px-3 border-2 rounded-lg text-sm font-semibold transition"
-												style="border-color: var(--brand-color); color: var(--brand-color)"
+												class="w-full py-2.5 px-3 border-2 rounded-lg text-sm font-semibold transition brand-outline-btn"
 											>
 												{formatTime(slot.start)}
 											</button>
@@ -349,7 +353,7 @@
 
 				<!-- Reschedule button -->
 				{#if selectedSlot}
-					<div class="mt-6 pt-6 border-t border-gray-200">
+					<div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-800">
 						<button
 							onclick={handleReschedule}
 							disabled={rescheduleStatus === 'submitting'}
@@ -365,7 +369,7 @@
 				<div class="mt-4 text-center">
 					<a
 						href="/cancel/{data.booking.id}"
-						class="text-sm text-gray-500 hover:text-red-600 transition"
+						class="text-sm text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition"
 					>
 						Or cancel this meeting instead
 					</a>

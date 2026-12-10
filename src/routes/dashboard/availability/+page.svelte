@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import type { PageData, ActionData } from './$types';
 	import TimezoneSelector from '$lib/components/TimezoneSelector.svelte';
+	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -87,50 +88,51 @@
 	}
 </script>
 
-<div class="min-h-screen bg-gray-50">
+<div class="min-h-screen bg-gray-50 dark:bg-gray-950 transition-colors">
 	<!-- Header -->
-	<header class="bg-white shadow-sm">
-		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+	<header class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shadow-sm">
+		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between gap-4">
 			<div class="flex items-center gap-4">
-				<a href="/dashboard" class="text-gray-600 hover:text-gray-900">
+				<a href="/dashboard" class="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100">
 					← Back to Dashboard
 				</a>
-				<h1 class="text-2xl font-bold text-gray-900">Set Availability</h1>
+				<h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100">Set Availability</h1>
 			</div>
+			<ThemeToggle />
 		</div>
 	</header>
 
 	<main class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 		{#if showSuccess}
-			<div class="bg-green-50 border border-green-200 text-green-800 rounded-lg p-4 mb-6">
+			<div class="bg-green-50 dark:bg-green-950/50 border border-green-200 dark:border-green-900 text-green-800 dark:text-green-200 rounded-lg p-4 mb-6">
 				✓ Availability saved successfully!
 			</div>
 		{/if}
 
 		{#if form?.error}
-			<div class="bg-red-50 border border-red-200 text-red-800 rounded-lg p-4 mb-6">
+			<div class="bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 text-red-800 dark:text-red-200 rounded-lg p-4 mb-6">
 				Error: {form.error}
 			</div>
 		{/if}
 
 		<!-- Timezone Selection -->
-		<div class="bg-white rounded-lg shadow-sm p-6 mb-6">
-			<h2 class="text-lg font-semibold text-gray-900 mb-4">Your Timezone</h2>
-			<p class="text-sm text-gray-600 mb-4">
+		<div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg shadow-sm p-6 mb-6">
+			<h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Your Timezone</h2>
+			<p class="text-sm text-gray-600 dark:text-gray-400 mb-4">
 				Set your timezone so that your availability is shown correctly to people booking meetings.
 			</p>
 			<div class="relative">
 				<button
 					type="button"
 					onclick={() => showTimezoneDropdown = !showTimezoneDropdown}
-					class="flex items-center gap-3 px-4 py-3 border border-gray-300 rounded-lg hover:border-gray-400 transition w-full sm:w-auto"
+					class="flex items-center gap-3 px-4 py-3 border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 rounded-lg hover:border-gray-400 dark:hover:border-gray-600 transition w-full sm:w-auto"
 				>
 					<svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
 					</svg>
 					<div class="text-left">
-						<div class="font-medium text-gray-900">{getTimezoneLabel(selectedTimezone)}</div>
-						<div class="text-sm text-gray-500">{selectedTimezone} ({getCurrentTime(selectedTimezone)})</div>
+						<div class="font-medium text-gray-900 dark:text-gray-100">{getTimezoneLabel(selectedTimezone)}</div>
+						<div class="text-sm text-gray-500 dark:text-gray-400">{selectedTimezone} ({getCurrentTime(selectedTimezone)})</div>
 					</div>
 					<svg class="w-5 h-5 text-gray-400 ml-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
@@ -146,9 +148,9 @@
 			</div>
 		</div>
 
-		<div class="bg-white rounded-lg shadow-sm p-6 mb-6">
-			<h2 class="text-lg font-semibold text-gray-900 mb-4">Weekly Schedule</h2>
-			<p class="text-sm text-gray-600 mb-6">
+		<div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg shadow-sm p-6 mb-6">
+			<h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4">Weekly Schedule</h2>
+			<p class="text-sm text-gray-600 dark:text-gray-400 mb-6">
 				Set your available hours for each day of the week. People can only book meetings during these times.
 			</p>
 
@@ -158,15 +160,15 @@
 
 				<div class="space-y-4">
 					{#each availability as day}
-						<div class="flex items-center gap-4 p-4 border border-gray-200 rounded-lg">
+						<div class="flex items-center gap-4 p-4 border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900/50 rounded-lg">
 							<div class="flex items-center min-w-[120px]">
 								<input
 									type="checkbox"
 									bind:checked={day.enabled}
-									class="h-4 w-4 text-blue-600 rounded border-gray-300"
+									class="h-4 w-4 text-blue-600 rounded border-gray-300 dark:border-gray-700 dark:bg-gray-800"
 									id="day-{day.day}"
 								/>
-								<label for="day-{day.day}" class="ml-2 font-medium text-gray-900">
+								<label for="day-{day.day}" class="ml-2 font-medium text-gray-900 dark:text-gray-100">
 									{day.name}
 								</label>
 							</div>
@@ -176,17 +178,17 @@
 									<input
 										type="time"
 										bind:value={day.startTime}
-										class="px-3 py-2 border border-gray-300 rounded-md text-sm"
+										class="px-3 py-2 border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-md text-sm"
 									/>
-									<span class="text-gray-600">to</span>
+									<span class="text-gray-600 dark:text-gray-400">to</span>
 									<input
 										type="time"
 										bind:value={day.endTime}
-										class="px-3 py-2 border border-gray-300 rounded-md text-sm"
+										class="px-3 py-2 border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-md text-sm"
 									/>
 								</div>
 							{:else}
-								<span class="text-gray-400 text-sm">Unavailable</span>
+								<span class="text-gray-400 dark:text-gray-500 text-sm">Unavailable</span>
 							{/if}
 						</div>
 					{/each}
@@ -212,7 +214,7 @@
 								endTime: '17:00'
 							}));
 						}}
-						class="px-6 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition"
+						class="px-6 py-2 bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-700 transition"
 					>
 						Set Default Hours (Mon-Fri, 9-5)
 					</button>
@@ -220,9 +222,9 @@
 			</form>
 		</div>
 
-		<div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
-			<h3 class="font-semibold text-blue-900 mb-2">Note</h3>
-			<p class="text-sm text-blue-800">
+		<div class="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-lg p-4">
+			<h3 class="font-semibold text-blue-900 dark:text-blue-200 mb-2">Note</h3>
+			<p class="text-sm text-blue-800 dark:text-blue-300">
 				Your connected calendars will also be checked for conflicts. Even if you're available according to these hours,
 				if you have an event on your calendar during a time slot, it won't be shown as available to book.
 			</p>

@@ -80,15 +80,15 @@
 
 <div>
 	<div class="flex items-center justify-between mb-4">
-		<h3 class="text-lg font-medium text-gray-900">{formatMonthYear(currentMonth)}</h3>
+		<h3 class="text-lg font-medium text-gray-900 dark:text-gray-100">{formatMonthYear(currentMonth)}</h3>
 		<div class="flex gap-2">
-			<button onclick={onPrevMonth} class="p-2 hover:bg-gray-100 rounded-full transition" aria-label="Previous month">
-				<svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+			<button onclick={onPrevMonth} class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition" aria-label="Previous month">
+				<svg class="w-5 h-5 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
 				</svg>
 			</button>
-			<button onclick={onNextMonth} class="p-2 hover:bg-gray-100 rounded-full transition" aria-label="Next month">
-				<svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+			<button onclick={onNextMonth} class="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition" aria-label="Next month">
+				<svg class="w-5 h-5 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
 				</svg>
 			</button>
@@ -97,7 +97,7 @@
 
 	<div class="grid grid-cols-7 gap-1 mb-2">
 		{#each weekDays as day}
-			<div class="text-center text-xs font-medium text-gray-500 py-2">{day}</div>
+			<div class="text-center text-xs font-medium text-gray-500 dark:text-gray-400 py-2">{day}</div>
 		{/each}
 	</div>
 
@@ -111,12 +111,12 @@
 				onclick={() => isClickable && onDateSelect(day.dateStr)}
 				disabled={!isClickable}
 				class="aspect-square flex items-center justify-center text-sm rounded-full transition relative
-					{!day.isCurrentMonth ? 'text-gray-300' : ''}
-					{isClickable && !isSelected ? 'font-semibold cursor-pointer' : ''}
-					{day.isAvailable && !hasSlots && day.isCurrentMonth ? 'text-gray-400' : ''}
-					{!day.isAvailable && day.isCurrentMonth ? 'text-gray-300 cursor-not-allowed' : ''}
+					{!day.isCurrentMonth ? 'text-gray-300 dark:text-gray-700' : ''}
+					{isClickable && !isSelected ? 'font-semibold cursor-pointer brand-available-day' : ''}
+					{day.isAvailable && !hasSlots && day.isCurrentMonth ? 'text-gray-400 dark:text-gray-500' : ''}
+					{!day.isAvailable && day.isCurrentMonth ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed' : ''}
 					{isSelected ? 'text-white' : ''}"
-				style="{isClickable && !isSelected ? `background-color: ${brandLighter}; color: ${brandDark}` : ''}{isSelected ? `background-color: ${brandColor}` : ''}"
+				style="{isClickable && !isSelected ? `--cal-brand-color: ${brandColor}; --cal-brand-lighter: ${brandLighter}; --cal-brand-dark: ${brandDark}` : ''}{isSelected ? `background-color: ${brandColor}` : ''}"
 			>
 				{day.date.getDate()}
 			</button>

@@ -119,12 +119,12 @@
 	}
 </script>
 
-<div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-8">
+<div class="bg-white dark:bg-gray-900 rounded-lg shadow-sm border border-gray-200 dark:border-gray-800 p-6 mb-8">
 	<div class="flex items-center justify-between mb-4">
-		<h2 class="text-lg font-semibold text-gray-900">Your Profile</h2>
+		<h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">Your Profile</h2>
 		<button
 			onclick={() => showProfileEdit = !showProfileEdit}
-			class="text-sm text-blue-600 hover:text-blue-700"
+			class="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
 		>
 			{showProfileEdit ? 'Cancel' : 'Edit Profile'}
 		</button>
@@ -134,12 +134,12 @@
 		<!-- Edit Mode -->
 		<div class="space-y-4">
 			{#if profileError}
-				<div class="bg-red-50 border border-red-200 text-red-800 rounded-lg p-3 text-sm">
+				<div class="bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 rounded-lg p-3 text-sm">
 					{profileError}
 				</div>
 			{/if}
 			{#if profileSuccess}
-				<div class="bg-green-50 border border-green-200 text-green-800 rounded-lg p-3 text-sm">
+				<div class="bg-green-50 dark:bg-green-950/60 border border-green-200 dark:border-green-800 text-green-800 dark:text-green-200 rounded-lg p-3 text-sm">
 					{profileSuccess}
 				</div>
 			{/if}
@@ -159,7 +159,7 @@
 								{profileName?.charAt(0) || 'U'}
 							</div>
 						{/if}
-						<label class="absolute bottom-0 right-0 bg-white rounded-full p-2 shadow-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition">
+						<label class="absolute bottom-0 right-0 bg-white dark:bg-gray-800 rounded-full p-2 shadow-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700 transition">
 							<input
 								type="file"
 								accept="image/*"
@@ -170,44 +170,44 @@
 							{#if uploadingImage}
 								<div class="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
 							{:else}
-								<svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+								<svg class="w-4 h-4 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
 									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
 								</svg>
 							{/if}
 						</label>
 					</div>
-					<p class="text-xs text-gray-500 mt-2 text-center">Max 2MB</p>
+					<p class="text-xs text-gray-500 dark:text-gray-400 mt-2 text-center">Max 2MB</p>
 				</div>
 
 				<!-- Name Input -->
 				<div class="flex-1 space-y-4">
 					<div>
-						<label for="profile-name" class="block text-sm font-medium text-gray-700 mb-2">
+						<label for="profile-name" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
 							Display Name
 						</label>
 						<input
 							type="text"
 							id="profile-name"
 							bind:value={profileName}
-							class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+							class="w-full px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 border border-gray-300 dark:border-gray-700 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 							placeholder="Your name"
 						/>
-						<p class="text-xs text-gray-500 mt-1">This name will be shown on your booking page</p>
+						<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">This name will be shown on your booking page</p>
 					</div>
 
 					<div>
-						<label for="contact-email" class="block text-sm font-medium text-gray-700 mb-2">
+						<label for="contact-email" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
 							Contact Email
 						</label>
 						<input
 							type="email"
 							id="contact-email"
 							bind:value={contactEmail}
-							class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+							class="w-full px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 border border-gray-300 dark:border-gray-700 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
 							placeholder="your@business-email.com"
 						/>
-						<p class="text-xs text-gray-500 mt-1">
+						<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
 							Business email shown in booking emails. Leave empty to use {user?.email}
 						</p>
 					</div>
@@ -216,7 +216,7 @@
 
 			<!-- Brand Color -->
 			<div class="mt-6">
-				<label class="block text-sm font-medium text-gray-700 mb-3">
+				<label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
 					Brand Color
 				</label>
 				<div class="flex items-center gap-4">
@@ -225,7 +225,7 @@
 							<button
 								type="button"
 								onclick={() => brandColor = color}
-								class="w-8 h-8 rounded-full border-2 transition-transform hover:scale-110 {brandColor === color ? 'ring-2 ring-offset-2 ring-gray-400' : 'border-gray-200'}"
+								class="w-8 h-8 rounded-full border-2 transition-transform hover:scale-110 {brandColor === color ? 'ring-2 ring-offset-2 ring-gray-400 dark:ring-offset-gray-900' : 'border-gray-200 dark:border-gray-700'}"
 								style="background-color: {color}"
 								title={color}
 							></button>
@@ -239,7 +239,7 @@
 								class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
 							/>
 							<div
-								class="w-8 h-8 rounded-full border-2 border-dashed border-gray-300 flex items-center justify-center hover:border-gray-400 transition"
+								class="w-8 h-8 rounded-full border-2 border-dashed border-gray-300 dark:border-gray-600 flex items-center justify-center hover:border-gray-400 dark:hover:border-gray-500 transition"
 								style="background-color: {brandColor}"
 							>
 								<svg class="w-4 h-4 text-white drop-shadow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -247,34 +247,34 @@
 								</svg>
 							</div>
 						</label>
-						<span class="text-sm text-gray-500 font-mono">{brandColor}</span>
+						<span class="text-sm text-gray-500 dark:text-gray-400 font-mono">{brandColor}</span>
 					</div>
 				</div>
-				<p class="text-xs text-gray-500 mt-2">This color will be used on your booking page for buttons and accents</p>
+				<p class="text-xs text-gray-500 dark:text-gray-400 mt-2">This color will be used on your booking page for buttons and accents</p>
 			</div>
 
 			<!-- Time Format -->
 			<div class="mt-6">
-				<label class="block text-sm font-medium text-gray-700 mb-3">
+				<label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
 					Time Format
 				</label>
 				<div class="flex gap-3">
 					<button
 						type="button"
 						onclick={() => timeFormat = '12h'}
-						class="px-4 py-2 rounded-lg border-2 text-sm font-medium transition {timeFormat === '12h' ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-300 text-gray-600 hover:border-gray-400'}"
+						class="px-4 py-2 rounded-lg border-2 text-sm font-medium transition {timeFormat === '12h' ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300' : 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-600'}"
 					>
 						12-hour (AM/PM)
 					</button>
 					<button
 						type="button"
 						onclick={() => timeFormat = '24h'}
-						class="px-4 py-2 rounded-lg border-2 text-sm font-medium transition {timeFormat === '24h' ? 'border-blue-600 bg-blue-50 text-blue-700' : 'border-gray-300 text-gray-600 hover:border-gray-400'}"
+						class="px-4 py-2 rounded-lg border-2 text-sm font-medium transition {timeFormat === '24h' ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300' : 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:border-gray-400 dark:hover:border-gray-600'}"
 					>
 						24-hour
 					</button>
 				</div>
-				<p class="text-xs text-gray-500 mt-2">Choose how times are displayed on your booking page</p>
+				<p class="text-xs text-gray-500 dark:text-gray-400 mt-2">Choose how times are displayed on your booking page</p>
 			</div>
 
 			<div class="flex justify-end mt-6">
@@ -302,8 +302,8 @@
 				</div>
 			{/if}
 			<div>
-				<p class="font-semibold text-gray-900">{user?.name}</p>
-				<p class="text-sm text-gray-600">{user?.email}</p>
+				<p class="font-semibold text-gray-900 dark:text-gray-100">{user?.name}</p>
+				<p class="text-sm text-gray-600 dark:text-gray-400">{user?.email}</p>
 			</div>
 		</div>
 	{/if}

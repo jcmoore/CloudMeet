@@ -3,6 +3,7 @@
 	import { page } from '$app/stores';
 	import type { PageData, ActionData } from './$types';
 	import Footer from '$lib/components/Footer.svelte';
+	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -36,13 +37,16 @@
 	<title>Cancel Booking</title>
 </svelte:head>
 
-<div class="min-h-screen bg-gray-50 py-12">
+<div class="min-h-screen bg-gray-50 dark:bg-gray-950 py-12">
 	<div class="max-w-2xl mx-auto px-4">
+		<div class="flex justify-end mb-4">
+			<ThemeToggle />
+		</div>
 		{#if success || data.alreadyCanceled}
 			<!-- Success Message -->
-			<div class="bg-white rounded-lg shadow-lg p-8 text-center">
-				<div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-					<svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+			<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-lg shadow-lg p-8 text-center">
+				<div class="w-16 h-16 bg-green-100 dark:bg-green-900/40 rounded-full flex items-center justify-center mx-auto mb-4">
+					<svg class="w-8 h-8 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path
 							stroke-linecap="round"
 							stroke-linejoin="round"
@@ -51,8 +55,8 @@
 						></path>
 					</svg>
 				</div>
-				<h1 class="text-2xl font-bold text-gray-900 mb-2">Booking Cancelled</h1>
-				<p class="text-gray-600 mb-6">
+				<h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-2">Booking Cancelled</h1>
+				<p class="text-gray-600 dark:text-gray-400 mb-6">
 					Your meeting has been cancelled successfully. The host has been notified.
 				</p>
 				<a
@@ -64,41 +68,41 @@
 			</div>
 		{:else}
 			<!-- Cancellation Form -->
-			<div class="bg-white rounded-lg shadow-lg p-8">
-				<h1 class="text-2xl font-bold text-gray-900 mb-6">Cancel Booking</h1>
+			<div class="bg-white dark:bg-gray-900 border border-transparent dark:border-gray-800 rounded-lg shadow-lg p-8">
+				<h1 class="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6">Cancel Booking</h1>
 
 				{#if form?.error}
-					<div class="bg-red-50 border border-red-200 text-red-800 rounded-lg p-4 mb-6">
+					<div class="bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-red-800 dark:text-red-200 rounded-lg p-4 mb-6">
 						Error: {form.error}
 					</div>
 				{/if}
 
-				<div class="bg-gray-50 border border-gray-200 rounded-lg p-6 mb-6">
-					<h2 class="font-semibold text-gray-900 mb-4">Booking Details</h2>
+				<div class="bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-gray-700 rounded-lg p-6 mb-6">
+					<h2 class="font-semibold text-gray-900 dark:text-gray-100 mb-4">Booking Details</h2>
 					<div class="space-y-2 text-sm">
 						<div>
-							<span class="text-gray-600">Event:</span>
-							<span class="ml-2 text-gray-900 font-medium">{data.booking.event_name}</span>
+							<span class="text-gray-600 dark:text-gray-400">Event:</span>
+							<span class="ml-2 text-gray-900 dark:text-gray-100 font-medium">{data.booking.event_name}</span>
 						</div>
 						<div>
-							<span class="text-gray-600">With:</span>
-							<span class="ml-2 text-gray-900 font-medium">{data.booking.host_name}</span>
+							<span class="text-gray-600 dark:text-gray-400">With:</span>
+							<span class="ml-2 text-gray-900 dark:text-gray-100 font-medium">{data.booking.host_name}</span>
 						</div>
 						<div>
-							<span class="text-gray-600">Time:</span>
-							<span class="ml-2 text-gray-900 font-medium"
+							<span class="text-gray-600 dark:text-gray-400">Time:</span>
+							<span class="ml-2 text-gray-900 dark:text-gray-100 font-medium"
 								>{formatDateTime(data.booking.start_time)}</span
 							>
 						</div>
 						<div>
-							<span class="text-gray-600">Attendee:</span>
-							<span class="ml-2 text-gray-900 font-medium">{data.booking.attendee_name}</span>
+							<span class="text-gray-600 dark:text-gray-400">Attendee:</span>
+							<span class="ml-2 text-gray-900 dark:text-gray-100 font-medium">{data.booking.attendee_name}</span>
 						</div>
 					</div>
 				</div>
 
 				<div class="mb-6">
-					<label for="reason" class="block text-sm font-medium text-gray-700 mb-2">
+					<label for="reason" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
 						Reason for cancellation (optional)
 					</label>
 					<textarea
@@ -106,13 +110,13 @@
 						name="reason"
 						bind:value={reason}
 						rows="3"
-						class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
+						class="w-full px-3 py-2 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 border border-gray-300 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
 						placeholder="Let the host know why you're cancelling..."
 					></textarea>
 				</div>
 
-				<div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6">
-					<p class="text-sm text-yellow-800">
+				<div class="bg-yellow-50 dark:bg-yellow-950/60 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4 mb-6">
+					<p class="text-sm text-yellow-800 dark:text-yellow-200">
 						<strong>Warning:</strong> This action cannot be undone. The host will be notified of the cancellation.
 					</p>
 				</div>
@@ -129,7 +133,7 @@
 						</button>
 						<a
 							href="/{data.booking.event_slug}"
-							class="flex-1 px-6 py-3 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition text-center font-medium"
+							class="flex-1 px-6 py-3 bg-gray-200 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-700 transition text-center font-medium"
 						>
 							Keep Booking
 						</a>
