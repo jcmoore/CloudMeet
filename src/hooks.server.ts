@@ -1,4 +1,5 @@
-import type { Handle } from '@sveltejs/kit';
+import type { Handle } from '@sveltejs/kit/hooks';
+import { env as workerEnv } from 'cloudflare:workers';
 
 const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -57,6 +58,14 @@ function applySecurityHeaders(response: Response, isHttps: boolean): Response {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+	if (!event.platform?.env) {
+		const mutableEvent = event as { platform?: App.Platform };
+		mutableEvent.platform = {
+			...event.platform,
+			env: workerEnv as unknown as App.Platform['env']
+		};
+	}
+
 	const { request, url, platform } = event;
 	const isHttps = url.protocol === 'https:';
 

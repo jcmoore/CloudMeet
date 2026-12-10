@@ -26,10 +26,10 @@ declare global {
 				TURNSTILE_HOSTNAMES?: string;
 				CRON_SECRET?: string;
 			};
-			context: {
+			context?: {
 				waitUntil(promise: Promise<any>): void;
 			};
-			caches: CacheStorage & { default: Cache };
+			caches?: CacheStorage & { default: Cache };
 		}
 		interface Locals {
 			user?: {
