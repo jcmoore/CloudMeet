@@ -4,6 +4,7 @@
 
 import type { BookingEmailData } from '../types';
 import { createEmailFormatters } from '../formatters';
+import { escapeHtml, sanitizeBrandColor } from '../../validation';
 import { generateBaseEmail, generateAttendeeNotesCard, generateActionButton } from './base';
 
 /**
@@ -11,7 +12,7 @@ import { generateBaseEmail, generateAttendeeNotesCard, generateActionButton } fr
  */
 export function generateAdminNotificationEmail(data: BookingEmailData): string {
 	const { formatDate, formatTime } = createEmailFormatters(data.timeFormat, data.timezone);
-	const brandColor = data.brandColor || '#3b82f6';
+	const brandColor = sanitizeBrandColor(data.brandColor);
 
 	const headerContent = `
 		<h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700;">New Booking!</h1>
@@ -36,23 +37,23 @@ export function generateAdminNotificationEmail(data: BookingEmailData): string {
 				<td style="padding: 24px;">
 					<div style="margin-bottom: 12px;">
 						<div style="color: #6b7280; font-size: 14px; margin-bottom: 4px;">Attendee</div>
-						<div style="color: #111827; font-size: 16px; font-weight: 500;">${data.attendeeName}</div>
-						<div style="color: #6b7280; font-size: 14px;">${data.attendeeEmail}</div>
+						<div style="color: #111827; font-size: 16px; font-weight: 500;">${escapeHtml(data.attendeeName)}</div>
+						<div style="color: #6b7280; font-size: 14px;">${escapeHtml(data.attendeeEmail)}</div>
 					</div>
 
 					<div style="margin-bottom: 12px;">
 						<div style="color: #6b7280; font-size: 14px; margin-bottom: 4px;">Event</div>
-						<div style="color: #111827; font-size: 16px; font-weight: 500;">${data.eventName}</div>
+						<div style="color: #111827; font-size: 16px; font-weight: 500;">${escapeHtml(data.eventName)}</div>
 					</div>
 
 					<div style="margin-bottom: 12px;">
 						<div style="color: #6b7280; font-size: 14px; margin-bottom: 4px;">Date</div>
-						<div style="color: #111827; font-size: 16px; font-weight: 500;">${formatDate(data.startTime)}</div>
+						<div style="color: #111827; font-size: 16px; font-weight: 500;">${escapeHtml(formatDate(data.startTime))}</div>
 					</div>
 
 					<div>
 						<div style="color: #6b7280; font-size: 14px; margin-bottom: 4px;">Time</div>
-						<div style="color: #111827; font-size: 16px; font-weight: 500;">${formatTime(data.startTime)} - ${formatTime(data.endTime)}</div>
+						<div style="color: #111827; font-size: 16px; font-weight: 500;">${escapeHtml(formatTime(data.startTime))} - ${escapeHtml(formatTime(data.endTime))}</div>
 					</div>
 				</td>
 			</tr>

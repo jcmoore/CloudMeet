@@ -9,7 +9,10 @@ declare global {
 				KV: KVNamespace;
 				GOOGLE_CLIENT_ID: string;
 				GOOGLE_CLIENT_SECRET: string;
+				MICROSOFT_CLIENT_ID?: string;
+				MICROSOFT_CLIENT_SECRET?: string;
 				JWT_SECRET: string;
+				TOKEN_ENCRYPTION_KEY?: string;
 				BASE_URL: string;
 				APP_URL?: string;
 				ADMIN_EMAIL?: string;
@@ -17,7 +20,9 @@ declare global {
 				CF_ACCESS_AUD?: string;
 				EMAILIT_API_KEY?: string;
 				EMAIL_FROM?: string;
+				TURNSTILE_SITE_KEY?: string;
 				TURNSTILE_SECRET_KEY?: string;
+				TURNSTILE_HOSTNAMES?: string;
 				CRON_SECRET?: string;
 			};
 			context: {

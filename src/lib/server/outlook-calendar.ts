@@ -3,6 +3,9 @@
  * Uses Microsoft Graph API directly for Cloudflare Workers compatibility
  */
 
+import { decryptToken, encryptToken, isEncryptedToken } from './crypto';
+import type { TokenCacheOptions } from './google-calendar';
+
 export interface OutlookCalendarEvent {
 	id: string;
 	subject: string;
@@ -128,12 +131,19 @@ export async function getOutlookBusyTimes(
 		'@odata.nextLink'?: string;
 	};
 
-	// Graph pages the results: follow @odata.nextLink until there is none.
+	// Graph pages the results: follow validated @odata.nextLink until there is none (max 20 pages).
 	const events: CalendarViewPage['value'] = [];
 	let url: string | undefined =
 		`https://graph.microsoft.com/v1.0/me/calendarView?startDateTime=${encodeURIComponent(startISO)}&endDateTime=${encodeURIComponent(endISO)}&$select=start,end,showAs&$top=1000`;
-	while (url) {
-		const response = await fetch(url, {
+	let pages = 0;
+	while (url && pages < 20) {
+		const parsedUrl = new URL(url);
+		if (parsedUrl.origin !== 'https://graph.microsoft.com') {
+			throw new Error('Unexpected Outlook pagination host');
+		}
+		pages++;
+
+		const response = await fetch(parsedUrl.toString(), {
 			headers: {
 				Authorization: `Bearer ${accessToken}`,
 				'Content-Type': 'application/json'
@@ -234,7 +244,7 @@ export async function cancelOutlookCalendarEvent(
 	eventId: string
 ): Promise<void> {
 	const response = await fetch(
-		`https://graph.microsoft.com/v1.0/me/events/${eventId}`,
+		`https://graph.microsoft.com/v1.0/me/events/${encodeURIComponent(eventId)}`,
 		{
 			method: 'DELETE',
 			headers: {
@@ -250,14 +260,27 @@ export async function cancelOutlookCalendarEvent(
 }
 
 /**
- * Get valid Outlook access token (refresh if needed)
+ * Get valid Outlook access token (checks encrypted KV cache, decrypts/migrates DB refresh token, persists rotations)
  */
 export async function getValidOutlookAccessToken(
 	db: D1Database,
 	userId: string,
 	clientId: string,
-	clientSecret: string
+	clientSecret: string,
+	opts?: TokenCacheOptions
 ): Promise<string> {
+	const cacheKey = `access_token:outlook:${userId}`;
+	if (opts?.kv && opts?.encryptionKey) {
+		try {
+			const cached = await opts.kv.get(cacheKey);
+			if (cached) {
+				return await decryptToken(cached, opts.encryptionKey);
+			}
+		} catch (err) {
+			console.error('Failed to read cached Outlook access token:', err);
+		}
+	}
+
 	// Get user's Outlook refresh token from database
 	const user = await db
 		.prepare('SELECT outlook_refresh_token FROM users WHERE id = ?')
@@ -270,19 +293,48 @@ export async function getValidOutlookAccessToken(
 		throw new Error('User not connected to Outlook Calendar');
 	}
 
+	const refreshToken = opts?.encryptionKey
+		? await decryptToken(user.outlook_refresh_token, opts.encryptionKey)
+		: user.outlook_refresh_token;
+
+	if (opts?.encryptionKey && !isEncryptedToken(user.outlook_refresh_token)) {
+		try {
+			const encrypted = await encryptToken(refreshToken, opts.encryptionKey);
+			await db
+				.prepare('UPDATE users SET outlook_refresh_token = ? WHERE id = ?')
+				.bind(encrypted, userId)
+				.run();
+		} catch (err) {
+			console.error('Failed to migrate Outlook refresh token encryption:', err);
+		}
+	}
+
 	// Refresh access token to get a fresh one
 	const tokens = await refreshOutlookAccessToken(
-		user.outlook_refresh_token,
+		refreshToken,
 		clientId,
 		clientSecret
 	);
 
-	// If Microsoft returned a new refresh token, update it in the database
-	if (tokens.refresh_token && tokens.refresh_token !== user.outlook_refresh_token) {
+	// Persist rotated refresh token (encrypted) if Microsoft issued a new one
+	if (tokens.refresh_token && tokens.refresh_token !== refreshToken) {
+		const storedRotated = opts?.encryptionKey
+			? await encryptToken(tokens.refresh_token, opts.encryptionKey)
+			: tokens.refresh_token;
 		await db
 			.prepare('UPDATE users SET outlook_refresh_token = ? WHERE id = ?')
-			.bind(tokens.refresh_token, userId)
+			.bind(storedRotated, userId)
 			.run();
+	}
+
+	if (opts?.kv && opts?.encryptionKey) {
+		try {
+			const ttl = Math.max(60, Math.min(3300, (tokens.expires_in || 3600) - 120));
+			const encryptedAccess = await encryptToken(tokens.access_token, opts.encryptionKey);
+			await opts.kv.put(cacheKey, encryptedAccess, { expirationTtl: ttl });
+		} catch (err) {
+			console.error('Failed to cache Outlook access token:', err);
+		}
 	}
 
 	return tokens.access_token;

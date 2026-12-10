@@ -6,7 +6,13 @@ import { redirect, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { getCurrentUser } from '$lib/server/auth';
 import { parseEventOverrides, saveEventHours } from '$lib/server/event-overrides';
-import { validateLength, validateFields, MAX_LENGTHS } from '$lib/server/validation';
+import {
+	isValidImageReference,
+	MAX_LENGTHS,
+	sanitizeRichTextHtml,
+	validateFields,
+	validateLength
+} from '$lib/server/validation';
 
 export const load: PageServerLoad = async (event) => {
 	const userId = await getCurrentUser(event);
@@ -84,6 +90,28 @@ export const actions: Actions = {
 			return fail(400, { error: 'Missing required fields' });
 		}
 
+		const durationNum = Number.parseInt(duration.toString(), 10);
+		if (!Number.isFinite(durationNum) || durationNum < 5 || durationNum > 480) {
+			return fail(400, { error: 'Duration must be between 5 and 480 minutes' });
+		}
+
+		const coverImageStr = coverImage ? coverImage.toString().trim() : '';
+		if (coverImageStr && !isValidImageReference(coverImageStr)) {
+			return fail(400, { error: 'Invalid cover image format or size' });
+		}
+
+		const availabilityStr = availabilityCalendars ? availabilityCalendars.toString() : null;
+		if (availabilityStr !== null && !['google', 'outlook', 'both'].includes(availabilityStr)) {
+			return fail(400, { error: 'Invalid availability calendars setting' });
+		}
+
+		const inviteStr = inviteCalendar ? inviteCalendar.toString() : null;
+		if (inviteStr !== null && !['google', 'outlook'].includes(inviteStr)) {
+			return fail(400, { error: 'Invalid invite calendar setting' });
+		}
+
+		const sanitizedDescription = sanitizeRichTextHtml(description.toString());
+
 		const overrides = parseEventOverrides(formData);
 		if ('error' in overrides) {
 			return fail(400, { error: overrides.error });
@@ -93,7 +121,7 @@ export const actions: Actions = {
 		const lengthError = validateFields([
 			validateLength(name.toString(), 'Name', MAX_LENGTHS.name, true),
 			validateLength(slug.toString(), 'Slug', MAX_LENGTHS.slug, true),
-			validateLength(description.toString(), 'Description', MAX_LENGTHS.description, false)
+			validateLength(sanitizedDescription, 'Description', MAX_LENGTHS.description, false)
 		]);
 		if (lengthError) {
 			return fail(400, { error: lengthError });
@@ -123,7 +151,21 @@ export const actions: Actions = {
 						buffer_minutes, min_notice_minutes, max_advance_days, google_calendar_ids, created_at)
 					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`
 				)
-				.bind(userId, name, slugStr, parseInt(duration.toString()), description, isActive ? 1 : 0, coverImage, availabilityCalendars, inviteCalendar, overrides.bufferMinutes, overrides.minNoticeMinutes, overrides.maxAdvanceDays, overrides.googleCalendarIds ? JSON.stringify(overrides.googleCalendarIds) : null)
+				.bind(
+					userId,
+					name,
+					slugStr,
+					durationNum,
+					sanitizedDescription,
+					isActive ? 1 : 0,
+					coverImageStr,
+					availabilityStr,
+					inviteStr,
+					overrides.bufferMinutes,
+					overrides.minNoticeMinutes,
+					overrides.maxAdvanceDays,
+					overrides.googleCalendarIds ? JSON.stringify(overrides.googleCalendarIds) : null
+				)
 				.run();
 
 			if (overrides.hours) {

@@ -8,6 +8,7 @@ import { getCurrentUser } from '$lib/server/auth';
 import { cancelCalendarEvent, getValidAccessToken } from '$lib/server/google-calendar';
 import { cancelOutlookCalendarEvent, getValidOutlookAccessToken } from '$lib/server/outlook-calendar';
 import { sendCancellationEmail, getEmailTemplates, isEmailEnabled } from '$lib/server/email';
+import { getTokenEncryptionKey } from '$lib/server/crypto';
 
 export const POST = async (event: RequestEvent) => {
 	const env = event.platform?.env;
@@ -79,6 +80,8 @@ export const POST = async (event: RequestEvent) => {
 			throw error(400, 'Booking is already canceled');
 		}
 
+		const tokenOpts = { encryptionKey: getTokenEncryptionKey(env), kv: env.KV };
+
 		// Cancel in Google Calendar if event exists
 		if (booking.google_event_id) {
 			try {
@@ -86,7 +89,8 @@ export const POST = async (event: RequestEvent) => {
 					db,
 					booking.user_id,
 					env.GOOGLE_CLIENT_ID,
-					env.GOOGLE_CLIENT_SECRET
+					env.GOOGLE_CLIENT_SECRET,
+					tokenOpts
 				);
 				await cancelCalendarEvent(accessToken, booking.google_event_id);
 			} catch (err) {
@@ -102,7 +106,8 @@ export const POST = async (event: RequestEvent) => {
 					db,
 					booking.user_id,
 					env.MICROSOFT_CLIENT_ID,
-					env.MICROSOFT_CLIENT_SECRET
+					env.MICROSOFT_CLIENT_SECRET,
+					tokenOpts
 				);
 				await cancelOutlookCalendarEvent(outlookToken, booking.outlook_event_id);
 			} catch (err) {

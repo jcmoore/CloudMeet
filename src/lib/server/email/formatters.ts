@@ -3,6 +3,7 @@
  */
 
 import type { BookingEmailData } from './types';
+import { isValidTimezone, sanitizeHeaderValue } from '../validation';
 
 export interface EmailFormatters {
 	formatDate: (date: Date) => string;
@@ -14,13 +15,15 @@ export interface EmailFormatters {
  * Create formatters based on user preferences
  */
 export function createEmailFormatters(timeFormat: '12h' | '24h' = '12h', timezone?: string): EmailFormatters {
+	const safeTimeZone = isValidTimezone(timezone) ? timezone : 'UTC';
+
 	const formatDate = (date: Date): string => {
 		return new Intl.DateTimeFormat('en-US', {
 			weekday: 'long',
 			year: 'numeric',
 			month: 'long',
 			day: 'numeric',
-			timeZone: timezone
+			timeZone: safeTimeZone
 		}).format(date);
 	};
 
@@ -30,7 +33,7 @@ export function createEmailFormatters(timeFormat: '12h' | '24h' = '12h', timezon
 			minute: '2-digit',
 			hour12: timeFormat === '12h',
 			timeZoneName: 'short',
-			timeZone: timezone
+			timeZone: safeTimeZone
 		}).format(date);
 	};
 
@@ -44,7 +47,7 @@ export function createEmailFormatters(timeFormat: '12h' | '24h' = '12h', timezon
 			minute: '2-digit',
 			hour12: timeFormat === '12h',
 			timeZoneName: 'short',
-			timeZone: timezone
+			timeZone: safeTimeZone
 		}).format(date);
 	};
 
@@ -71,10 +74,12 @@ export function replaceSubjectVariables(subject: string, data: BookingEmailData)
 		}).format(date);
 	};
 
-	return subject
-		.replace(/{event_name}/g, data.eventName)
-		.replace(/{host_name}/g, data.hostName)
-		.replace(/{attendee_name}/g, data.attendeeName)
-		.replace(/{date}/g, formatDate(data.startTime))
-		.replace(/{time}/g, formatTime(data.startTime));
+	return sanitizeHeaderValue(
+		subject
+			.replace(/{event_name}/g, data.eventName)
+			.replace(/{host_name}/g, data.hostName)
+			.replace(/{attendee_name}/g, data.attendeeName)
+			.replace(/{date}/g, formatDate(data.startTime))
+			.replace(/{time}/g, formatTime(data.startTime))
+	);
 }

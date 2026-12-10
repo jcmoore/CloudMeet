@@ -5,6 +5,7 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getCurrentUser } from '$lib/server/auth';
+import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { getValidAccessToken, listCalendars } from '$lib/server/google-calendar';
 
 export const GET: RequestHandler = async (event) => {
@@ -23,7 +24,8 @@ export const GET: RequestHandler = async (event) => {
 			env.DB,
 			userId,
 			env.GOOGLE_CLIENT_ID,
-			env.GOOGLE_CLIENT_SECRET
+			env.GOOGLE_CLIENT_SECRET,
+			{ encryptionKey: getTokenEncryptionKey(env), kv: env.KV }
 		);
 
 		const calendars = await listCalendars(accessToken);

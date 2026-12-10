@@ -73,7 +73,8 @@ export const load: PageServerLoad = async ({ params, platform }) => {
 				profileImage: user.profile_image,
 				brandColor: user.brand_color || '#3b82f6',
 				timeFormat: userSettings.timeFormat || '12h'
-			}
+			},
+			turnstileSiteKey: env.TURNSTILE_SITE_KEY?.trim() || null
 		};
 	} catch (err: any) {
 		console.error('Booking page load error:', err);

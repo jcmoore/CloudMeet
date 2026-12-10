@@ -6,9 +6,10 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { loadBusyTimes, parseUserSettings } from '$lib/server/busy';
+import { checkRateLimit } from '$lib/server/rate-limit';
 import { generateSlots, loadRulesByDay, resolveEventLimits } from '$lib/server/slots';
 
-export const GET: RequestHandler = async ({ url, platform }) => {
+export const GET: RequestHandler = async ({ url, request, platform }) => {
 	const env = platform?.env;
 	if (!env) {
 		throw error(500, 'Platform env not available');
@@ -32,6 +33,18 @@ export const GET: RequestHandler = async ({ url, platform }) => {
 		const cached = await env.KV.get(cacheKey);
 		if (cached) {
 			return json(JSON.parse(cached));
+		}
+
+		const rateLimit = await checkRateLimit(env.KV, request, {
+			bucket: 'availability',
+			limit: 60,
+			windowSeconds: 60
+		});
+		if (!rateLimit.allowed) {
+			return json(
+				{ error: 'Too many requests. Please try again later.' },
+				{ status: 429, headers: { 'Retry-After': String(rateLimit.retryAfter) } }
+			);
 		}
 
 		// Get the first (and only) user for single-user setup
@@ -72,15 +85,21 @@ export const GET: RequestHandler = async ({ url, platform }) => {
 		const rulesByDay = await loadRulesByDay(db, user.id, eventType.id);
 		const limits = resolveEventLimits(eventType);
 
-		// Parse month to get date range
+		// Parse month and clamp against [today - 1 day, today + maxAdvanceDays + 1 day]
 		const [year, monthNum] = month.split('-').map(Number);
 		const firstDay = new Date(year, monthNum - 1, 1);
 		const lastDay = new Date(year, monthNum, 0);
+		const today = new Date();
+		today.setHours(0, 0, 0, 0);
+		const minDate = new Date(today.getTime() - 24 * 60 * 60 * 1000);
+		const maxDate = new Date(today.getTime() + (limits.maxAdvanceDays + 1) * 24 * 60 * 60 * 1000);
+		if (lastDay < minDate || firstDay > maxDate) {
+			return json({ availableDates: [] });
+		}
+
 		// Busy times are fetched until the end of the last day, with a day of slack for timezone offsets
 		const rangeStart = new Date(firstDay.getTime() - 24 * 60 * 60 * 1000);
 		const rangeEnd = new Date(lastDay.getTime() + 48 * 60 * 60 * 1000);
-		const today = new Date();
-		today.setHours(0, 0, 0, 0);
 
 		const allBusySlots = await loadBusyTimes(
 			env,

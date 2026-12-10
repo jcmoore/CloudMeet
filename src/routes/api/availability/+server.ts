@@ -10,9 +10,10 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { loadBusyTimes, parseUserSettings } from '$lib/server/busy';
+import { checkRateLimit } from '$lib/server/rate-limit';
 import { generateSlots, loadRulesByDay, resolveEventLimits } from '$lib/server/slots';
 
-export const GET: RequestHandler = async ({ url, platform }) => {
+export const GET: RequestHandler = async ({ url, request, platform }) => {
 	const env = platform?.env;
 	if (!env) {
 		throw error(500, 'Platform env not available');
@@ -36,6 +37,18 @@ export const GET: RequestHandler = async ({ url, platform }) => {
 		const cached = await env.KV.get(cacheKey);
 		if (cached) {
 			return json(JSON.parse(cached));
+		}
+
+		const rateLimit = await checkRateLimit(env.KV, request, {
+			bucket: 'availability',
+			limit: 60,
+			windowSeconds: 60
+		});
+		if (!rateLimit.allowed) {
+			return json(
+				{ error: 'Too many requests. Please try again later.' },
+				{ status: 429, headers: { 'Retry-After': String(rateLimit.retryAfter) } }
+			);
 		}
 
 		// Get the first (and only) user for single-user setup
@@ -72,8 +85,15 @@ export const GET: RequestHandler = async ({ url, platform }) => {
 			throw error(404, 'Event type not found or inactive');
 		}
 
-		// Parse date
+		// Clamp requested date to [today - 1 day, today + maxAdvanceDays + 1 day] before calendar lookups
 		const requestedDate = new Date(date);
+		const limits = resolveEventLimits(eventType);
+		const minDate = new Date(Date.now() - 24 * 60 * 60 * 1000);
+		const maxDate = new Date(Date.now() + (limits.maxAdvanceDays + 1) * 24 * 60 * 60 * 1000);
+		if (requestedDate < minDate || requestedDate > maxDate) {
+			return json({ slots: [] });
+		}
+
 		const dayOfWeek = requestedDate.getDay();
 
 		// Get availability rules for this day (event specific hours, else the global schedule)
@@ -107,7 +127,7 @@ export const GET: RequestHandler = async ({ url, platform }) => {
 			durationMinutes: eventType.duration,
 			timezone: userTimezone,
 			busy: allBusySlots,
-			limits: resolveEventLimits(eventType)
+			limits
 		});
 
 		// Cache response in KV for 5 minutes

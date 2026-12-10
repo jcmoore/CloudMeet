@@ -5,7 +5,16 @@
 
 import { json, error, type RequestEvent } from '@sveltejs/kit';
 import { getCurrentUser } from '$lib/server/auth';
-import { getEmailTemplates, isEmailEnabled } from '$lib/server/email';
+import {
+	escapeHtml,
+	escapeHtmlWithBreaks,
+	formatFromHeader,
+	MAX_LENGTHS,
+	sanitizeBrandColor,
+	sanitizeHeaderValue,
+	sanitizeSafeUrl,
+	validateLength
+} from '$lib/server/validation';
 
 export const POST = async (event: RequestEvent) => {
 	const env = event.platform?.env;
@@ -33,6 +42,11 @@ export const POST = async (event: RequestEvent) => {
 
 		if (!bookingId || !proposedStartTime || !proposedEndTime) {
 			throw error(400, 'Booking ID and proposed times are required');
+		}
+
+		const msgErr = validateLength(message, 'Message', MAX_LENGTHS.notes, false);
+		if (msgErr) {
+			throw error(400, msgErr);
 		}
 
 		// Get booking and verify ownership
@@ -178,6 +192,8 @@ interface EmailConfig {
 async function sendRescheduleProposalEmail(data: RescheduleProposalEmailData, config: EmailConfig): Promise<void> {
 	const formatDate = (date: Date) => date.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 	const formatTime = (date: Date) => date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: data.timeFormat === '12h' });
+	const safeColor = sanitizeBrandColor(data.brandColor);
+	const safeResponseUrl = sanitizeSafeUrl(data.responseUrl) || '';
 
 	const htmlBody = `
 <!DOCTYPE html>
@@ -203,15 +219,15 @@ async function sendRescheduleProposalEmail(data: RescheduleProposalEmailData, co
 					<tr>
 						<td style="padding: 40px;">
 							<p style="margin: 0 0 20px; color: #4b5563; font-size: 16px; line-height: 24px;">
-								Hi <strong>${data.attendeeName}</strong>,
+								Hi <strong>${escapeHtml(data.attendeeName)}</strong>,
 							</p>
 							<p style="margin: 0 0 30px; color: #4b5563; font-size: 16px; line-height: 24px;">
-								<strong>${data.hostName}</strong> would like to reschedule your meeting.
+								<strong>${escapeHtml(data.hostName)}</strong> would like to reschedule your meeting.
 							</p>
 
 							${data.message ? `
 							<div style="margin: 0 0 30px; padding: 16px; background-color: #f9fafb; border-radius: 8px; border-left: 4px solid #f59e0b;">
-								<p style="margin: 0; color: #4b5563; font-size: 15px; line-height: 22px;">${data.message}</p>
+								<p style="margin: 0; color: #4b5563; font-size: 15px; line-height: 22px;">${escapeHtmlWithBreaks(data.message)}</p>
 							</div>
 							` : ''}
 
@@ -221,8 +237,8 @@ async function sendRescheduleProposalEmail(data: RescheduleProposalEmailData, co
 									<td style="width: 48%; vertical-align: top;">
 										<div style="background-color: #fef2f2; border-radius: 8px; padding: 16px; border: 1px solid #fecaca;">
 											<div style="color: #991b1b; font-size: 12px; font-weight: 600; margin-bottom: 8px; text-transform: uppercase;">Original Time</div>
-											<div style="color: #111827; font-size: 15px; font-weight: 500; text-decoration: line-through;">${formatDate(data.oldStartTime)}</div>
-											<div style="color: #6b7280; font-size: 14px; text-decoration: line-through;">${formatTime(data.oldStartTime)} - ${formatTime(data.oldEndTime)}</div>
+											<div style="color: #111827; font-size: 15px; font-weight: 500; text-decoration: line-through;">${escapeHtml(formatDate(data.oldStartTime))}</div>
+											<div style="color: #6b7280; font-size: 14px; text-decoration: line-through;">${escapeHtml(formatTime(data.oldStartTime))} - ${escapeHtml(formatTime(data.oldEndTime))}</div>
 										</div>
 									</td>
 									<td style="width: 4%; text-align: center; vertical-align: middle;">
@@ -231,26 +247,28 @@ async function sendRescheduleProposalEmail(data: RescheduleProposalEmailData, co
 									<td style="width: 48%; vertical-align: top;">
 										<div style="background-color: #f0fdf4; border-radius: 8px; padding: 16px; border: 1px solid #bbf7d0;">
 											<div style="color: #166534; font-size: 12px; font-weight: 600; margin-bottom: 8px; text-transform: uppercase;">Proposed Time</div>
-											<div style="color: #111827; font-size: 15px; font-weight: 500;">${formatDate(data.newStartTime)}</div>
-											<div style="color: #6b7280; font-size: 14px;">${formatTime(data.newStartTime)} - ${formatTime(data.newEndTime)}</div>
+											<div style="color: #111827; font-size: 15px; font-weight: 500;">${escapeHtml(formatDate(data.newStartTime))}</div>
+											<div style="color: #6b7280; font-size: 14px;">${escapeHtml(formatTime(data.newStartTime))} - ${escapeHtml(formatTime(data.newEndTime))}</div>
 										</div>
 									</td>
 								</tr>
 							</table>
 
 							<!-- Action buttons -->
+							${safeResponseUrl ? `
 							<table role="presentation" style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
 								<tr>
 									<td align="center">
-										<a href="${data.responseUrl}?action=accept" style="display: inline-block; padding: 14px 28px; background-color: #10b981; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; margin: 0 8px;">Accept New Time</a>
-										<a href="${data.responseUrl}?action=decline" style="display: inline-block; padding: 14px 28px; background-color: #ef4444; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; margin: 0 8px;">Decline</a>
+										<a href="${escapeHtml(safeResponseUrl)}?action=accept" style="display: inline-block; padding: 14px 28px; background-color: #10b981; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; margin: 0 8px;">Accept New Time</a>
+										<a href="${escapeHtml(safeResponseUrl)}?action=decline" style="display: inline-block; padding: 14px 28px; background-color: #ef4444; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; margin: 0 8px;">Decline</a>
 									</td>
 								</tr>
 							</table>
 
 							<p style="margin: 0; color: #6b7280; font-size: 14px; line-height: 20px; text-align: center;">
-								Or <a href="${data.responseUrl}?action=counter" style="color: ${data.brandColor}; text-decoration: none;">propose a different time</a>
+								Or <a href="${escapeHtml(safeResponseUrl)}?action=counter" style="color: ${safeColor}; text-decoration: none;">propose a different time</a>
 							</p>
+							` : ''}
 						</td>
 					</tr>
 
@@ -258,7 +276,7 @@ async function sendRescheduleProposalEmail(data: RescheduleProposalEmailData, co
 					<tr>
 						<td style="padding: 30px 40px; background-color: #f9fafb; border-top: 1px solid #e5e7eb;">
 							<p style="margin: 0; color: #6b7280; font-size: 12px; line-height: 18px; text-align: center;">
-								This reschedule request was sent by ${data.hostName}.<br>
+								This reschedule request was sent by ${escapeHtml(data.hostName)}.<br>
 								Powered by <a href="https://github.com/dennisklappe/CloudMeet" style="color: #6b7280; text-decoration: none;">CloudMeet</a>
 							</p>
 						</td>
@@ -271,17 +289,17 @@ async function sendRescheduleProposalEmail(data: RescheduleProposalEmailData, co
 </html>
 	`;
 
-	const response = await fetch('https://api.emailit.com/v1/emails', {
+	const response = await fetch('https://api.emailit.com/v2/emails', {
 		method: 'POST',
 		headers: {
 			'Content-Type': 'application/json',
 			Authorization: `Bearer ${config.apiKey}`
 		},
 		body: JSON.stringify({
-			from: `${data.hostName} <${config.from}>`,
-			to: data.attendeeEmail,
-			reply_to: config.replyTo,
-			subject: `Reschedule Request: ${data.eventName} with ${data.hostName}`,
+			from: formatFromHeader(data.hostName, config.from),
+			to: sanitizeHeaderValue(data.attendeeEmail),
+			reply_to: sanitizeHeaderValue(config.replyTo),
+			subject: sanitizeHeaderValue(`Reschedule Request: ${data.eventName} with ${data.hostName}`),
 			html: htmlBody
 		})
 	});

@@ -7,6 +7,7 @@ import { error, redirect, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { createCalendarEvent, cancelCalendarEvent, getValidAccessToken } from '$lib/server/google-calendar';
 import { sendAdminRescheduleNotification, sendAdminCancellationNotification } from '$lib/server/email';
+import { getTokenEncryptionKey } from '$lib/server/crypto';
 
 export const load: PageServerLoad = async ({ params, url, platform }) => {
 	const db = platform?.env?.DB;
@@ -17,19 +18,18 @@ export const load: PageServerLoad = async ({ params, url, platform }) => {
 	const token = params.token;
 	const action = url.searchParams.get('action');
 
-	// Get the proposal
+	// Return only safe public proposal details and enforce expiration
 	const proposal = await db
 		.prepare(
 			`SELECT p.id, p.booking_id, p.proposed_start_time, p.proposed_end_time, p.message, p.status, p.proposed_by,
-			b.attendee_name, b.attendee_email, b.start_time as original_start_time, b.end_time as original_end_time,
-			b.google_event_id, b.attendee_notes,
+			b.start_time as original_start_time, b.end_time as original_end_time,
 			e.name as event_name, e.slug as event_slug, e.duration_minutes,
-			u.id as user_id, u.name as host_name, u.email as host_email, u.brand_color, u.settings
+			u.name as host_name, u.brand_color
 			FROM reschedule_proposals p
 			JOIN bookings b ON p.booking_id = b.id
 			JOIN event_types e ON b.event_type_id = e.id
 			JOIN users u ON b.user_id = u.id
-			WHERE p.response_token = ?`
+			WHERE p.response_token = ? AND p.expires_at > datetime('now')`
 		)
 		.bind(token)
 		.first<{
@@ -40,20 +40,13 @@ export const load: PageServerLoad = async ({ params, url, platform }) => {
 			message: string | null;
 			status: string;
 			proposed_by: string;
-			attendee_name: string;
-			attendee_email: string;
 			original_start_time: string;
 			original_end_time: string;
-			google_event_id: string | null;
-			attendee_notes: string | null;
 			event_name: string;
 			event_slug: string;
 			duration_minutes: number;
-			user_id: string;
 			host_name: string;
-			host_email: string;
 			brand_color: string | null;
-			settings: string | null;
 		}>();
 
 	if (!proposal) {
@@ -98,7 +91,7 @@ export const actions: Actions = {
 					JOIN bookings b ON p.booking_id = b.id
 					JOIN event_types e ON b.event_type_id = e.id
 					JOIN users u ON b.user_id = u.id
-					WHERE p.response_token = ?`
+					WHERE p.response_token = ? AND p.expires_at > datetime('now')`
 				)
 				.bind(token)
 				.first<{
@@ -129,6 +122,22 @@ export const actions: Actions = {
 				return fail(400, { error: 'Proposal already responded to or expired' });
 			}
 
+			// Atomically claim the pending proposal before modifying calendars
+			const claimed = await db
+				.prepare(
+					`UPDATE reschedule_proposals
+					SET status = 'accepted', responded_at = CURRENT_TIMESTAMP
+					WHERE id = ? AND status = 'pending' AND expires_at > datetime('now')
+					RETURNING id`
+				)
+				.bind(proposal.id)
+				.first<{ id: string }>();
+			if (!claimed) {
+				return fail(400, { error: 'Proposal already responded to or expired' });
+			}
+
+			const tokenOpts = { encryptionKey: getTokenEncryptionKey(env), kv: env.KV };
+
 			// Cancel old Google Calendar event if exists
 			if (proposal.google_event_id) {
 				try {
@@ -136,7 +145,8 @@ export const actions: Actions = {
 						db,
 						proposal.user_id,
 						env.GOOGLE_CLIENT_ID,
-						env.GOOGLE_CLIENT_SECRET
+						env.GOOGLE_CLIENT_SECRET,
+						tokenOpts
 					);
 					await cancelCalendarEvent(accessToken, proposal.google_event_id);
 				} catch (err) {
@@ -153,16 +163,28 @@ export const actions: Actions = {
 					db,
 					proposal.user_id,
 					env.GOOGLE_CLIENT_ID,
-					env.GOOGLE_CLIENT_SECRET
+					env.GOOGLE_CLIENT_SECRET,
+					tokenOpts
 				);
 
 				const calendarEvent = await createCalendarEvent(accessToken, {
 					summary: `${proposal.event_name} with ${proposal.attendee_name}`,
 					description: proposal.attendee_notes || '',
-					startTime: proposal.proposed_start_time,
-					endTime: proposal.proposed_end_time,
-					attendeeEmail: proposal.attendee_email,
-					hostEmail: proposal.host_email
+					start: {
+						dateTime: new Date(proposal.proposed_start_time).toISOString(),
+						timeZone: 'UTC'
+					},
+					end: {
+						dateTime: new Date(proposal.proposed_end_time).toISOString(),
+						timeZone: 'UTC'
+					},
+					attendees: [{ email: proposal.attendee_email }],
+					conferenceData: {
+						createRequest: {
+							requestId: crypto.randomUUID(),
+							conferenceSolutionKey: { type: 'hangoutsMeet' }
+						}
+					}
 				});
 
 				newGoogleEventId = calendarEvent.id;
@@ -185,12 +207,6 @@ export const actions: Actions = {
 					newMeetingUrl,
 					proposal.booking_id
 				)
-				.run();
-
-			// Update proposal status
-			await db
-				.prepare(`UPDATE reschedule_proposals SET status = 'accepted', responded_at = CURRENT_TIMESTAMP WHERE id = ?`)
-				.bind(proposal.id)
 				.run();
 
 			// Send admin notification about accepted reschedule
@@ -265,7 +281,7 @@ export const actions: Actions = {
 					JOIN bookings b ON p.booking_id = b.id
 					JOIN event_types e ON b.event_type_id = e.id
 					JOIN users u ON b.user_id = u.id
-					WHERE p.response_token = ?`
+					WHERE p.response_token = ? AND p.expires_at > datetime('now')`
 				)
 				.bind(token)
 				.first<{
@@ -293,6 +309,20 @@ export const actions: Actions = {
 				return fail(400, { error: 'Proposal already responded to or expired' });
 			}
 
+			// Atomically claim the pending proposal before cancelling calendar/booking
+			const claimed = await db
+				.prepare(
+					`UPDATE reschedule_proposals
+					SET status = 'declined', responded_at = CURRENT_TIMESTAMP
+					WHERE id = ? AND status = 'pending' AND expires_at > datetime('now')
+					RETURNING id`
+				)
+				.bind(proposal.id)
+				.first<{ id: string }>();
+			if (!claimed) {
+				return fail(400, { error: 'Proposal already responded to or expired' });
+			}
+
 			// Cancel Google Calendar event if exists
 			if (proposal.google_event_id) {
 				try {
@@ -300,7 +330,8 @@ export const actions: Actions = {
 						db,
 						proposal.user_id,
 						env.GOOGLE_CLIENT_ID,
-						env.GOOGLE_CLIENT_SECRET
+						env.GOOGLE_CLIENT_SECRET,
+						{ encryptionKey: getTokenEncryptionKey(env), kv: env.KV }
 					);
 					await cancelCalendarEvent(accessToken, proposal.google_event_id);
 				} catch (err) {
@@ -312,12 +343,6 @@ export const actions: Actions = {
 			await db
 				.prepare(`UPDATE bookings SET status = 'canceled', canceled_at = CURRENT_TIMESTAMP, canceled_by = 'attendee' WHERE id = ?`)
 				.bind(proposal.booking_id)
-				.run();
-
-			// Update proposal status
-			await db
-				.prepare(`UPDATE reschedule_proposals SET status = 'declined', responded_at = CURRENT_TIMESTAMP WHERE id = ?`)
-				.bind(proposal.id)
 				.run();
 
 			// Send admin notification about declined reschedule (meeting cancelled)

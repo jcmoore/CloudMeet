@@ -6,7 +6,13 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getCurrentUser } from '$lib/server/auth';
-import { isValidEmail, validateLength, MAX_LENGTHS } from '$lib/server/validation';
+import {
+	isValidEmail,
+	isValidImageReference,
+	MAX_LENGTHS,
+	validateLength,
+	validateRasterImageBytes
+} from '$lib/server/validation';
 
 export const PUT: RequestHandler = async (event) => {
 	const userId = await getCurrentUser(event);
@@ -51,6 +57,30 @@ export const PUT: RequestHandler = async (event) => {
 
 		// If this is a calendar settings update (no name provided)
 		if (name === undefined && (defaultAvailabilityCalendars !== undefined || defaultInviteCalendar !== undefined || selectedGoogleCalendars !== undefined)) {
+			if (
+				defaultAvailabilityCalendars !== undefined &&
+				!['google', 'outlook', 'both'].includes(defaultAvailabilityCalendars)
+			) {
+				throw error(400, 'Invalid availability calendars setting');
+			}
+			if (
+				defaultInviteCalendar !== undefined &&
+				!['google', 'outlook'].includes(defaultInviteCalendar)
+			) {
+				throw error(400, 'Invalid invite calendar setting');
+			}
+			if (selectedGoogleCalendars !== undefined) {
+				if (
+					!Array.isArray(selectedGoogleCalendars) ||
+					selectedGoogleCalendars.length > 50 ||
+					!selectedGoogleCalendars.every(
+						(id) => typeof id === 'string' && id.trim().length > 0 && id.length <= 254
+					)
+				) {
+					throw error(400, 'Invalid selected calendars');
+				}
+			}
+
 			// Update only calendar settings
 			const newSettings = {
 				...existingSettings,
@@ -78,6 +108,15 @@ export const PUT: RequestHandler = async (event) => {
 			throw error(400, nameLengthError);
 		}
 
+		// Validate profile image reference (strict raster data URL or https URL)
+		let validProfileImage: string | null = null;
+		if (profileImage) {
+			if (!isValidImageReference(profileImage)) {
+				throw error(400, 'Invalid profile image');
+			}
+			validProfileImage = profileImage.trim();
+		}
+
 		// Validate brand color if provided
 		const colorRegex = /^#[0-9A-Fa-f]{6}$/;
 		const validBrandColor = brandColor && colorRegex.test(brandColor) ? brandColor : '#3b82f6';
@@ -100,7 +139,7 @@ export const PUT: RequestHandler = async (event) => {
 		// Update user profile
 		await db
 			.prepare('UPDATE users SET name = ?, profile_image = ?, brand_color = ?, contact_email = ?, settings = ? WHERE id = ?')
-			.bind(name.trim(), profileImage || null, validBrandColor, validContactEmail, settings, userId)
+			.bind(name.trim(), validProfileImage, validBrandColor, validContactEmail, settings, userId)
 			.run();
 
 		return json({ success: true });
@@ -124,18 +163,13 @@ export const POST: RequestHandler = async (event) => {
 
 	try {
 		const formData = await event.request.formData();
-		const file = formData.get('image') as File;
+		const file = formData.get('image');
 
-		if (!file || file.size === 0) {
+		if (!(file instanceof File) || file.size === 0) {
 			throw error(400, 'No image provided');
 		}
 
-		// Check file type
-		if (!file.type.startsWith('image/')) {
-			throw error(400, 'File must be an image');
-		}
-
-		// Check file size (max 2MB)
+		// Check file size (max 2MB) before reading full payload
 		if (file.size > 2 * 1024 * 1024) {
 			throw error(400, 'Image must be less than 2MB');
 		}
@@ -143,6 +177,12 @@ export const POST: RequestHandler = async (event) => {
 		// Convert to base64 data URL for storage
 		const buffer = await file.arrayBuffer();
 		const bytes = new Uint8Array(buffer);
+
+		// Verify actual raster magic bytes (rejects SVG and spoofed MIME types)
+		const verifiedMime = validateRasterImageBytes(bytes);
+		if (!verifiedMime) {
+			throw error(400, 'Image must be a valid PNG, JPEG, GIF, or WebP file');
+		}
 
 		// Convert to base64 in chunks to avoid stack overflow
 		let binary = '';
@@ -152,7 +192,7 @@ export const POST: RequestHandler = async (event) => {
 			binary += String.fromCharCode.apply(null, chunk as unknown as number[]);
 		}
 		const base64 = btoa(binary);
-		const dataUrl = `data:${file.type};base64,${base64}`;
+		const dataUrl = `data:${verifiedMime};base64,${base64}`;
 
 		// Update profile image
 		await env.DB
