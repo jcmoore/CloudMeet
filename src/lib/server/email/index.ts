@@ -1,6 +1,6 @@
 /**
- * Email service using Emailit API
- * https://docs.emailit.com/emails
+ * Email service supporting Cloudflare Email Sending (native [[send_email]] binding)
+ * with fallback to the Emailit REST API.
  *
  * This is the main entry point for the email module.
  * It re-exports types, formatters, and templates, and provides send functions.
@@ -42,16 +42,126 @@ import {
 } from './templates';
 
 /**
- * Email configuration for sending
+ * Email configuration for sending via Cloudflare SendEmail binding or Emailit API
  */
-interface EmailConfig {
-	apiKey: string;
+export interface EmailConfig {
+	emailBinding?: SendEmail;
+	apiKey?: string;
 	from: string;
 	replyTo?: string;
 }
 
 /**
- * Send booking confirmation email via Emailit API
+ * Returns true if either Cloudflare Email Sending or Emailit is configured.
+ */
+export function isEmailConfigured(
+	env: { EMAIL?: SendEmail; EMAILIT_API_KEY?: string } | undefined
+): boolean {
+	return Boolean(env?.EMAIL || env?.EMAILIT_API_KEY?.trim());
+}
+
+/**
+ * Build an EmailConfig from Cloudflare Worker environment bindings and secrets.
+ */
+export function resolveEmailConfig(
+	env: { EMAIL?: SendEmail; EMAILIT_API_KEY?: string; EMAIL_FROM?: string },
+	fallbackFrom: string,
+	replyTo?: string
+): EmailConfig {
+	return {
+		emailBinding: env.EMAIL,
+		apiKey: env.EMAILIT_API_KEY?.trim() || undefined,
+		from: env.EMAIL_FROM?.trim() || fallbackFrom,
+		replyTo
+	};
+}
+
+/**
+ * Convert HTML email content into a readable plain-text fallback.
+ */
+export function htmlToPlainText(html: string): string {
+	return html
+		.replace(/<!--[\s\S]*?-->/g, '')
+		.replace(/<style\b[\s\S]*?<\/style>/gi, '')
+		.replace(/<script\b[\s\S]*?<\/script>/gi, '')
+		.replace(/<br\s*\/?>/gi, '\n')
+		.replace(/<\/(?:p|div|tr|li|h[1-6])>/gi, '\n')
+		.replace(/<[^>]+>/g, '')
+		.replace(/&nbsp;/gi, ' ')
+		.replace(/&amp;/gi, '&')
+		.replace(/&lt;/gi, '<')
+		.replace(/&gt;/gi, '>')
+		.replace(/&quot;/gi, '"')
+		.replace(/&#39;/g, "'")
+		.split('\n')
+		.map((line) => line.replace(/[ \t]+/g, ' ').trim())
+		.join('\n')
+		.replace(/\n{3,}/g, '\n\n')
+		.trim();
+}
+
+/**
+ * Send a transactional email using Cloudflare Email Sending (preferred) or Emailit API.
+ */
+export async function sendTransactionalEmail(
+	payload: {
+		fromName: string;
+		to: string;
+		subject: string;
+		html: string;
+		text?: string;
+	},
+	config: EmailConfig
+): Promise<void> {
+	const cleanName = sanitizeHeaderValue(payload.fromName);
+	const cleanFrom = sanitizeHeaderValue(config.from);
+	const cleanTo = sanitizeHeaderValue(payload.to);
+	const cleanReplyTo = config.replyTo ? sanitizeHeaderValue(config.replyTo) : undefined;
+	const cleanSubject = sanitizeHeaderValue(payload.subject);
+	const textBody = payload.text?.trim() || htmlToPlainText(payload.html);
+
+	if (config.emailBinding) {
+		const message: EmailMessageBuilder = {
+			from: cleanName ? { name: cleanName, email: cleanFrom } : cleanFrom,
+			to: cleanTo,
+			subject: cleanSubject,
+			html: payload.html,
+			text: textBody,
+			...(cleanReplyTo ? { replyTo: cleanReplyTo } : {})
+		};
+		await config.emailBinding.send(message);
+		return;
+	}
+
+	if (config.apiKey) {
+		const response = await fetch('https://api.emailit.com/v2/emails', {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				Authorization: `Bearer ${config.apiKey}`
+			},
+			body: JSON.stringify({
+				from: formatFromHeader(payload.fromName, config.from),
+				to: cleanTo,
+				...(cleanReplyTo ? { reply_to: cleanReplyTo } : {}),
+				subject: cleanSubject,
+				text: textBody,
+				html: payload.html
+			})
+		});
+
+		if (!response.ok) {
+			const error = await response.text();
+			throw new Error(`Failed to send email (${response.status}): ${error}`);
+		}
+		return;
+	}
+
+	throw new Error('Email provider not configured');
+}
+
+/**
+ * Send booking confirmation email
  */
 export async function sendBookingEmail(
 	data: BookingEmailData,
@@ -60,33 +170,21 @@ export async function sendBookingEmail(
 ): Promise<void> {
 	const htmlBody = generateBookingEmail(data);
 	const textBody = generateBookingEmailText(data);
-	const subject = sanitizeHeaderValue(
-		customSubject
-			? replaceSubjectVariables(customSubject, data)
-			: `Meeting Confirmed: ${data.eventName} with ${data.hostName}`
-	);
+	const subject = customSubject
+		? replaceSubjectVariables(customSubject, data)
+		: `Meeting Confirmed: ${data.eventName} with ${data.hostName}`;
 
 	try {
-		const response = await fetch('https://api.emailit.com/v2/emails', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${config.apiKey}`
-			},
-			body: JSON.stringify({
-				from: formatFromHeader(data.hostName, config.from),
-				to: sanitizeHeaderValue(data.attendeeEmail),
-				reply_to: sanitizeHeaderValue(config.replyTo),
+		await sendTransactionalEmail(
+			{
+				fromName: data.hostName,
+				to: data.attendeeEmail,
 				subject,
-				text: textBody,
-				html: htmlBody
-			})
-		});
-
-		if (!response.ok) {
-			const error = await response.text();
-			throw new Error(`Failed to send email: ${error}`);
-		}
+				html: htmlBody,
+				text: textBody
+			},
+			config
+		);
 	} catch (error) {
 		console.error('Email sending error:', error);
 		throw error;
@@ -102,32 +200,20 @@ export async function sendCancellationEmail(
 	customSubject?: string
 ): Promise<void> {
 	const htmlBody = generateCancellationEmail(data);
-	const subject = sanitizeHeaderValue(
-		customSubject
-			? replaceSubjectVariables(customSubject, data)
-			: `Meeting Cancelled: ${data.eventName}`
-	);
+	const subject = customSubject
+		? replaceSubjectVariables(customSubject, data)
+		: `Meeting Cancelled: ${data.eventName}`;
 
 	try {
-		const response = await fetch('https://api.emailit.com/v2/emails', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${config.apiKey}`
-			},
-			body: JSON.stringify({
-				from: formatFromHeader(data.hostName, config.from),
-				to: sanitizeHeaderValue(data.attendeeEmail),
-				reply_to: sanitizeHeaderValue(config.replyTo),
+		await sendTransactionalEmail(
+			{
+				fromName: data.hostName,
+				to: data.attendeeEmail,
 				subject,
 				html: htmlBody
-			})
-		});
-
-		if (!response.ok) {
-			const error = await response.text();
-			throw new Error(`Failed to send cancellation email: ${error}`);
-		}
+			},
+			config
+		);
 	} catch (error) {
 		console.error('Cancellation email error:', error);
 		throw error;
@@ -143,32 +229,20 @@ export async function sendRescheduleEmail(
 	customSubject?: string
 ): Promise<void> {
 	const htmlBody = generateRescheduleEmail(data);
-	const subject = sanitizeHeaderValue(
-		customSubject
-			? replaceSubjectVariables(customSubject, data)
-			: `Meeting Rescheduled: ${data.eventName} with ${data.hostName}`
-	);
+	const subject = customSubject
+		? replaceSubjectVariables(customSubject, data)
+		: `Meeting Rescheduled: ${data.eventName} with ${data.hostName}`;
 
 	try {
-		const response = await fetch('https://api.emailit.com/v2/emails', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${config.apiKey}`
-			},
-			body: JSON.stringify({
-				from: formatFromHeader(data.hostName, config.from),
-				to: sanitizeHeaderValue(data.attendeeEmail),
-				reply_to: sanitizeHeaderValue(config.replyTo),
+		await sendTransactionalEmail(
+			{
+				fromName: data.hostName,
+				to: data.attendeeEmail,
 				subject,
 				html: htmlBody
-			})
-		});
-
-		if (!response.ok) {
-			const error = await response.text();
-			throw new Error(`Failed to send reschedule email: ${error}`);
-		}
+			},
+			config
+		);
 	} catch (error) {
 		console.error('Reschedule email error:', error);
 		throw error;
@@ -185,32 +259,20 @@ export async function sendReminderEmail(
 	customSubject?: string
 ): Promise<void> {
 	const htmlBody = generateReminderEmail(data, reminderType);
-	const subject = sanitizeHeaderValue(
-		customSubject
-			? replaceSubjectVariables(customSubject, data)
-			: getDefaultReminderSubject(data, reminderType)
-	);
+	const subject = customSubject
+		? replaceSubjectVariables(customSubject, data)
+		: getDefaultReminderSubject(data, reminderType);
 
 	try {
-		const response = await fetch('https://api.emailit.com/v2/emails', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${config.apiKey}`
-			},
-			body: JSON.stringify({
-				from: formatFromHeader(data.hostName, config.from),
-				to: sanitizeHeaderValue(data.attendeeEmail),
-				reply_to: sanitizeHeaderValue(config.replyTo),
+		await sendTransactionalEmail(
+			{
+				fromName: data.hostName,
+				to: data.attendeeEmail,
 				subject,
 				html: htmlBody
-			})
-		});
-
-		if (!response.ok) {
-			const error = await response.text();
-			throw new Error(`Failed to send reminder email: ${error}`);
-		}
+			},
+			config
+		);
 	} catch (error) {
 		console.error('Reminder email error:', error);
 		throw error;
@@ -228,24 +290,15 @@ export async function sendAdminNotificationEmail(
 	const htmlBody = generateAdminNotificationEmail(data);
 
 	try {
-		const response = await fetch('https://api.emailit.com/v2/emails', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${config.apiKey}`
-			},
-			body: JSON.stringify({
-				from: formatFromHeader('CloudMeet', config.from),
-				to: sanitizeHeaderValue(adminEmail),
-				subject: sanitizeHeaderValue(`New Booking: ${data.eventName} with ${data.attendeeName}`),
+		await sendTransactionalEmail(
+			{
+				fromName: 'CloudMeet',
+				to: adminEmail,
+				subject: `New Booking: ${data.eventName} with ${data.attendeeName}`,
 				html: htmlBody
-			})
-		});
-
-		if (!response.ok) {
-			const error = await response.text();
-			throw new Error(`Failed to send admin notification: ${error}`);
-		}
+			},
+			config
+		);
 	} catch (error) {
 		console.error('Admin notification email error:', error);
 		throw error;
@@ -263,24 +316,15 @@ export async function sendAdminCancellationNotification(
 	const htmlBody = generateAdminCancellationEmail(data);
 
 	try {
-		const response = await fetch('https://api.emailit.com/v2/emails', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${config.apiKey}`
-			},
-			body: JSON.stringify({
-				from: formatFromHeader('CloudMeet', config.from),
-				to: sanitizeHeaderValue(adminEmail),
-				subject: sanitizeHeaderValue(`Booking Cancelled: ${data.eventName} with ${data.attendeeName}`),
+		await sendTransactionalEmail(
+			{
+				fromName: 'CloudMeet',
+				to: adminEmail,
+				subject: `Booking Cancelled: ${data.eventName} with ${data.attendeeName}`,
 				html: htmlBody
-			})
-		});
-
-		if (!response.ok) {
-			const error = await response.text();
-			throw new Error(`Failed to send admin cancellation notification: ${error}`);
-		}
+			},
+			config
+		);
 	} catch (error) {
 		console.error('Admin cancellation notification error:', error);
 		throw error;
@@ -298,24 +342,15 @@ export async function sendAdminRescheduleNotification(
 	const htmlBody = generateAdminRescheduleEmail(data);
 
 	try {
-		const response = await fetch('https://api.emailit.com/v2/emails', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-				Authorization: `Bearer ${config.apiKey}`
-			},
-			body: JSON.stringify({
-				from: formatFromHeader('CloudMeet', config.from),
-				to: sanitizeHeaderValue(adminEmail),
-				subject: sanitizeHeaderValue(`Booking Rescheduled: ${data.eventName} with ${data.attendeeName}`),
+		await sendTransactionalEmail(
+			{
+				fromName: 'CloudMeet',
+				to: adminEmail,
+				subject: `Booking Rescheduled: ${data.eventName} with ${data.attendeeName}`,
 				html: htmlBody
-			})
-		});
-
-		if (!response.ok) {
-			const error = await response.text();
-			throw new Error(`Failed to send admin reschedule notification: ${error}`);
-		}
+			},
+			config
+		);
 	} catch (error) {
 		console.error('Admin reschedule notification error:', error);
 		throw error;

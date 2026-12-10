@@ -7,7 +7,13 @@
  */
 
 import { json, error, type RequestEvent } from '@sveltejs/kit';
-import { sendReminderEmail, getEmailTemplates, type EmailTemplateType } from '$lib/server/email';
+import {
+	sendReminderEmail,
+	getEmailTemplates,
+	isEmailConfigured,
+	resolveEmailConfig,
+	type EmailTemplateType
+} from '$lib/server/email';
 import { timingSafeSecretEqual } from '$lib/server/crypto';
 import { getDb } from '$lib/server/db';
 import { parseUserSettings } from '$lib/server/busy';
@@ -113,7 +119,7 @@ export const GET = async ({ request, platform }: RequestEvent) => {
 				}
 
 				// Send the reminder email
-				if (env.EMAILIT_API_KEY) {
+				if (isEmailConfigured(env)) {
 					// Parse user settings for time format
 					const settings = parseUserSettings<{ timeFormat?: string }>(email.settings);
 					const timeFormat: '12h' | '24h' = settings.timeFormat === '24h' ? '24h' : '12h';
@@ -140,8 +146,7 @@ export const GET = async ({ request, platform }: RequestEvent) => {
 						},
 						email.template_type as 'reminder_24h' | 'reminder_1h' | 'reminder_30m',
 						{
-							apiKey: env.EMAILIT_API_KEY,
-							from: env.EMAIL_FROM || email.host_email,
+							...resolveEmailConfig(env, email.host_email, replyToEmail),
 							replyTo: replyToEmail
 						},
 						template?.subject || undefined
@@ -156,7 +161,7 @@ export const GET = async ({ request, platform }: RequestEvent) => {
 				} else {
 					// No email config - mark as failed
 					await db.execute(
-						`UPDATE scheduled_emails SET status = 'failed', error_message = 'Email API not configured' WHERE id = ?`,
+						`UPDATE scheduled_emails SET status = 'failed', error_message = 'Email provider not configured' WHERE id = ?`,
 						[email.id]
 					);
 					results.failed++;

@@ -7,7 +7,13 @@ import { json, error, type RequestEvent } from '@sveltejs/kit';
 import { getCurrentUser } from '$lib/server/auth';
 import { cancelCalendarEvent, getValidAccessToken } from '$lib/server/google-calendar';
 import { cancelOutlookCalendarEvent, getValidOutlookAccessToken } from '$lib/server/outlook-calendar';
-import { sendCancellationEmail, getEmailTemplates, isEmailEnabled } from '$lib/server/email';
+import {
+	sendCancellationEmail,
+	getEmailTemplates,
+	isEmailEnabled,
+	isEmailConfigured,
+	resolveEmailConfig
+} from '$lib/server/email';
 import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { getDb } from '$lib/server/db';
 import { parseUserSettings } from '$lib/server/busy';
@@ -132,7 +138,7 @@ export const POST = async (event: RequestEvent) => {
 		);
 
 		// Send cancellation email if enabled
-		if (env.EMAILIT_API_KEY) {
+		if (isEmailConfigured(env)) {
 			try {
 				// Parse user settings for time format
 				const settings = parseUserSettings<{ timeFormat?: string }>(booking.settings);
@@ -163,8 +169,7 @@ export const POST = async (event: RequestEvent) => {
 							brandColor: booking.brand_color || undefined
 						},
 						{
-							apiKey: env.EMAILIT_API_KEY,
-							from: env.EMAIL_FROM || booking.host_email,
+							...resolveEmailConfig(env, booking.host_email, replyToEmail),
 							replyTo: replyToEmail
 						},
 						template?.subject || undefined

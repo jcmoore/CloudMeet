@@ -11,9 +11,14 @@ export {
 	type RescheduleEmailData,
 	type EmailTemplate,
 	type EmailTemplateType,
+	type EmailConfig,
 	// Formatters
 	createEmailFormatters,
 	replaceSubjectVariables,
+	htmlToPlainText,
+	// Config helpers
+	isEmailConfigured,
+	resolveEmailConfig,
 	// Template generators
 	generateBookingEmail,
 	generateBookingEmailText,
@@ -25,6 +30,7 @@ export {
 	getDefaultReminderSubject,
 	generateAdminNotificationEmail,
 	// Send functions
+	sendTransactionalEmail,
 	sendBookingEmail,
 	sendCancellationEmail,
 	sendRescheduleEmail,

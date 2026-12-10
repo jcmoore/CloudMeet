@@ -7,7 +7,15 @@ import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { createCalendarEvent, getValidAccessToken } from '$lib/server/google-calendar';
 import { createOutlookCalendarEvent, getValidOutlookAccessToken } from '$lib/server/outlook-calendar';
-import { sendBookingEmail, sendAdminNotificationEmail, getEmailTemplates, isEmailEnabled, type EmailTemplateType } from '$lib/server/email';
+import {
+	sendBookingEmail,
+	sendAdminNotificationEmail,
+	getEmailTemplates,
+	isEmailEnabled,
+	isEmailConfigured,
+	resolveEmailConfig,
+	type EmailTemplateType
+} from '$lib/server/email';
 import { loadBusyTimes, parseUserSettings } from '$lib/server/busy';
 import { getDb } from '$lib/server/db';
 import { getTokenEncryptionKey } from '$lib/server/crypto';
@@ -289,8 +297,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		await env.KV.delete(`availability:${eventSlug}:${hostDate}`);
 		await env.KV.delete(`availability:month:${eventSlug}:${hostDate.slice(0, 7)}`);
 
-		// Send booking confirmation email via Emailit (if enabled)
-		if (env.EMAILIT_API_KEY) {
+		// Send booking confirmation email (Cloudflare Email Sending or Emailit)
+		if (isEmailConfigured(env)) {
 			try {
 				// Parse user settings for time format
 				const parsedSettings = parseUserSettings<{ timeFormat?: string }>(user.settings);
@@ -331,8 +339,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 							customMessage: template?.custom_message
 						},
 						{
-							apiKey: env.EMAILIT_API_KEY,
-							from: env.EMAIL_FROM || user.email,
+							...resolveEmailConfig(env, user.email, replyToEmail),
 							replyTo: replyToEmail
 						},
 						template?.subject || undefined
@@ -343,10 +350,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 				await sendAdminNotificationEmail(
 					emailData,
 					user.contact_email || user.email,
-					{
-						apiKey: env.EMAILIT_API_KEY,
-						from: env.EMAIL_FROM || user.email
-					}
+					resolveEmailConfig(env, user.email)
 				);
 
 				// Schedule reminder emails

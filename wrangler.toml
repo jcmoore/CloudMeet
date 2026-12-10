@@ -32,3 +32,10 @@ region = "aws:us-east-2"
 [[kv_namespaces]]
 binding = "KV"
 id = "f1e68c2f35aa45c5ae3e5b7600ad14d4"
+
+[vars]
+EMAIL_FROM = "noreply@meet.jcmoore.dev"
+
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["noreply@meet.jcmoore.dev"]

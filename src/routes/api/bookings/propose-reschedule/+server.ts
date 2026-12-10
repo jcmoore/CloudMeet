@@ -8,12 +8,16 @@ import { getCurrentUser } from '$lib/server/auth';
 import { getDb } from '$lib/server/db';
 import { parseUserSettings } from '$lib/server/busy';
 import {
+	isEmailConfigured,
+	resolveEmailConfig,
+	sendTransactionalEmail,
+	type EmailConfig
+} from '$lib/server/email';
+import {
 	escapeHtml,
 	escapeHtmlWithBreaks,
-	formatFromHeader,
 	MAX_LENGTHS,
 	sanitizeBrandColor,
-	sanitizeHeaderValue,
 	sanitizeSafeUrl,
 	validateLength
 } from '$lib/server/validation';
@@ -111,7 +115,7 @@ export const POST = async (event: RequestEvent) => {
 		await db.execute(`UPDATE bookings SET status = 'rescheduled' WHERE id = ?`, [bookingId]);
 
 		// Send email to attendee with proposal
-		if (env.EMAILIT_API_KEY) {
+		if (isEmailConfigured(env)) {
 			try {
 				// Parse user settings for time format
 				const settings = parseUserSettings<{ timeFormat?: string }>(booking.settings);
@@ -119,6 +123,7 @@ export const POST = async (event: RequestEvent) => {
 
 				const appUrl = env.APP_URL || '';
 				const responseUrl = `${appUrl}/reschedule-response/${responseToken}`;
+				const replyToEmail = booking.contact_email || booking.host_email;
 
 				// Send proposal email
 				await sendRescheduleProposalEmail(
@@ -139,11 +144,7 @@ export const POST = async (event: RequestEvent) => {
 						timeFormat,
 						brandColor: booking.brand_color || '#3b82f6'
 					},
-					{
-						apiKey: env.EMAILIT_API_KEY,
-						from: env.EMAIL_FROM || booking.host_email,
-						replyTo: booking.contact_email || booking.host_email
-					}
+					resolveEmailConfig(env, booking.host_email, replyToEmail)
 				);
 			} catch (emailErr) {
 				console.error('Failed to send reschedule proposal email:', emailErr);
@@ -175,12 +176,6 @@ interface RescheduleProposalEmailData {
 	appUrl: string;
 	timeFormat: '12h' | '24h';
 	brandColor: string;
-}
-
-interface EmailConfig {
-	apiKey: string;
-	from: string;
-	replyTo: string;
 }
 
 async function sendRescheduleProposalEmail(data: RescheduleProposalEmailData, config: EmailConfig): Promise<void> {
@@ -283,23 +278,13 @@ async function sendRescheduleProposalEmail(data: RescheduleProposalEmailData, co
 </html>
 	`;
 
-	const response = await fetch('https://api.emailit.com/v2/emails', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			Authorization: `Bearer ${config.apiKey}`
-		},
-		body: JSON.stringify({
-			from: formatFromHeader(data.hostName, config.from),
-			to: sanitizeHeaderValue(data.attendeeEmail),
-			reply_to: sanitizeHeaderValue(config.replyTo),
-			subject: sanitizeHeaderValue(`Reschedule Request: ${data.eventName} with ${data.hostName}`),
+	await sendTransactionalEmail(
+		{
+			fromName: data.hostName,
+			to: data.attendeeEmail,
+			subject: `Reschedule Request: ${data.eventName} with ${data.hostName}`,
 			html: htmlBody
-		})
-	});
-
-	if (!response.ok) {
-		const errorText = await response.text();
-		throw new Error(`Failed to send email: ${errorText}`);
-	}
+		},
+		config
+	);
 }

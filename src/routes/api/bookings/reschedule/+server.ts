@@ -6,7 +6,14 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { createCalendarEvent, cancelCalendarEvent, getValidAccessToken } from '$lib/server/google-calendar';
-import { sendRescheduleEmail, sendAdminRescheduleNotification, getEmailTemplates, isEmailEnabled } from '$lib/server/email';
+import {
+	sendRescheduleEmail,
+	sendAdminRescheduleNotification,
+	getEmailTemplates,
+	isEmailEnabled,
+	isEmailConfigured,
+	resolveEmailConfig
+} from '$lib/server/email';
 import { loadBusyTimes, parseUserSettings } from '$lib/server/busy';
 import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { checkRateLimit } from '$lib/server/rate-limit';
@@ -237,7 +244,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		}
 
 		// Send reschedule email (not cancellation email!)
-		if (env.EMAILIT_API_KEY) {
+		if (isEmailConfigured(env)) {
 			try {
 				// Parse user settings for time format
 				const settings = parseUserSettings<{ timeFormat?: string }>(originalBooking.settings);
@@ -272,8 +279,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 							attendeeNotes: originalBooking.attendee_notes
 						},
 						{
-							apiKey: env.EMAILIT_API_KEY,
-							from: env.EMAIL_FROM || originalBooking.host_email,
+							...resolveEmailConfig(env, originalBooking.host_email, replyToEmail),
 							replyTo: replyToEmail
 						},
 						template?.subject || undefined
@@ -303,10 +309,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 							attendeeNotes: originalBooking.attendee_notes
 						},
 						originalBooking.host_email,
-						{
-							apiKey: env.EMAILIT_API_KEY,
-							from: env.EMAIL_FROM || originalBooking.host_email
-						}
+						resolveEmailConfig(env, originalBooking.host_email)
 					);
 				} catch (adminEmailErr) {
 					console.error('Failed to send admin reschedule notification:', adminEmailErr);

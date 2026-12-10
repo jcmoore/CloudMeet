@@ -5,7 +5,14 @@
 import { error, redirect, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { cancelCalendarEvent, getValidAccessToken } from '$lib/server/google-calendar';
-import { sendCancellationEmail, sendAdminCancellationNotification, getEmailTemplates, isEmailEnabled } from '$lib/server/email';
+import {
+	sendCancellationEmail,
+	sendAdminCancellationNotification,
+	getEmailTemplates,
+	isEmailEnabled,
+	isEmailConfigured,
+	resolveEmailConfig
+} from '$lib/server/email';
 import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { checkRateLimit } from '$lib/server/rate-limit';
 import { MAX_LENGTHS, validateLength } from '$lib/server/validation';
@@ -141,7 +148,7 @@ export const actions: Actions = {
 			);
 
 			// Send cancellation email if enabled
-			if (env.EMAILIT_API_KEY) {
+			if (isEmailConfigured(env)) {
 				try {
 					// Get full booking details for email
 					const fullBooking = await db.queryOne<{
@@ -199,8 +206,7 @@ export const actions: Actions = {
 									brandColor: fullBooking.brand_color || undefined
 								},
 								{
-									apiKey: env.EMAILIT_API_KEY,
-									from: env.EMAIL_FROM || fullBooking.host_email,
+									...resolveEmailConfig(env, fullBooking.host_email, replyToEmail),
 									replyTo: replyToEmail
 								},
 								template?.subject || undefined
@@ -228,10 +234,7 @@ export const actions: Actions = {
 									brandColor: fullBooking.brand_color || undefined
 								},
 								fullBooking.host_email,
-								{
-									apiKey: env.EMAILIT_API_KEY,
-									from: env.EMAIL_FROM || fullBooking.host_email
-								}
+								resolveEmailConfig(env, fullBooking.host_email)
 							);
 						} catch (adminErr) {
 							console.error('Failed to send admin cancellation notification:', adminErr);

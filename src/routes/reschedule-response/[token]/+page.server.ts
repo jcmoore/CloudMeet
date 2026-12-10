@@ -6,7 +6,12 @@
 import { error, redirect, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { createCalendarEvent, cancelCalendarEvent, getValidAccessToken } from '$lib/server/google-calendar';
-import { sendAdminRescheduleNotification, sendAdminCancellationNotification } from '$lib/server/email';
+import {
+	sendAdminRescheduleNotification,
+	sendAdminCancellationNotification,
+	isEmailConfigured,
+	resolveEmailConfig
+} from '$lib/server/email';
 import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { getDb } from '$lib/server/db';
 import { parseUserSettings } from '$lib/server/busy';
@@ -205,7 +210,7 @@ export const actions: Actions = {
 			);
 
 			// Send admin notification about accepted reschedule
-			if (env.EMAILIT_API_KEY) {
+			if (isEmailConfigured(env)) {
 				try {
 					// Parse user settings for time format
 					const settings = parseUserSettings<{ timeFormat?: string }>(proposal.settings);
@@ -231,10 +236,7 @@ export const actions: Actions = {
 							attendeeNotes: proposal.attendee_notes
 						},
 						proposal.host_email,
-						{
-							apiKey: env.EMAILIT_API_KEY,
-							from: env.EMAIL_FROM || proposal.host_email
-						}
+						resolveEmailConfig(env, proposal.host_email)
 					);
 				} catch (emailErr) {
 					console.error('Failed to send admin reschedule notification:', emailErr);
@@ -333,7 +335,7 @@ export const actions: Actions = {
 			);
 
 			// Send admin notification about declined reschedule (meeting cancelled)
-			if (env.EMAILIT_API_KEY) {
+			if (isEmailConfigured(env)) {
 				try {
 					// Parse user settings for time format
 					const settings = parseUserSettings<{ timeFormat?: string }>(proposal.settings);
@@ -358,10 +360,7 @@ export const actions: Actions = {
 							customMessage: 'Attendee declined the reschedule proposal and cancelled the meeting.'
 						},
 						proposal.host_email,
-						{
-							apiKey: env.EMAILIT_API_KEY,
-							from: env.EMAIL_FROM || proposal.host_email
-						}
+						resolveEmailConfig(env, proposal.host_email)
 					);
 				} catch (emailErr) {
 					console.error('Failed to send admin cancellation notification:', emailErr);

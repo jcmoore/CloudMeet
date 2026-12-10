@@ -19,6 +19,7 @@ declare global {
 				ADMIN_EMAIL?: string;
 				CF_ACCESS_TEAM_DOMAIN?: string;
 				CF_ACCESS_AUD?: string;
+				EMAIL?: SendEmail;
 				EMAILIT_API_KEY?: string;
 				EMAIL_FROM?: string;
 				TURNSTILE_SITE_KEY?: string;
