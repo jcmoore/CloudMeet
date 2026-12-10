@@ -122,7 +122,8 @@ export const GET: RequestHandler = async ({ url, request, platform }) => {
 			eventType.availability_calendars,
 			startOfDay,
 			endOfDay,
-			eventType.google_calendar_ids
+			eventType.google_calendar_ids,
+			userTimezone
 		);
 
 		// Generate available slots

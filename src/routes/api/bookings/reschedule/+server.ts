@@ -134,7 +134,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 				originalBooking.availability_calendars,
 				new Date(newStartDateTime.getTime() - 24 * 60 * 60 * 1000),
 				new Date(newStartDateTime.getTime() + 48 * 60 * 60 * 1000),
-				originalBooking.google_calendar_ids
+				originalBooking.google_calendar_ids,
+				hostTimezone
 			)
 		).filter(
 			(b) =>

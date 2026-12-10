@@ -42,6 +42,7 @@ export const load: PageServerLoad = async (event) => {
 		defaultAvailabilityCalendars?: 'google' | 'outlook' | 'both';
 		defaultInviteCalendar?: 'google' | 'outlook';
 		selectedGoogleCalendars?: string[];
+		googleAllEventsBusyCalendars?: string[];
 	}>(user?.settings);
 
 	return {
@@ -50,7 +51,8 @@ export const load: PageServerLoad = async (event) => {
 			outlookConnected: !!user.outlook_refresh_token,
 			defaultAvailabilityCalendars: userSettings.defaultAvailabilityCalendars,
 			defaultInviteCalendar: userSettings.defaultInviteCalendar,
-			selectedGoogleCalendars: userSettings.selectedGoogleCalendars
+			selectedGoogleCalendars: userSettings.selectedGoogleCalendars,
+			googleAllEventsBusyCalendars: userSettings.googleAllEventsBusyCalendars
 		} : null,
 		outlookConfigured
 	};

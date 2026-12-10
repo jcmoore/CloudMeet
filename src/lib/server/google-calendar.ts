@@ -4,6 +4,7 @@
  */
 
 import { decryptToken, encryptToken, isEncryptedToken } from './crypto';
+import { createDateInTimezone } from './slots';
 import type { Database } from './db';
 
 export interface TokenCacheOptions {
@@ -35,6 +36,17 @@ export interface FreeBusyResponse {
 			}>;
 		};
 	};
+}
+
+export interface GoogleCalendarEventItem {
+	status?: string;
+	start?: { dateTime?: string; date?: string; timeZone?: string };
+	end?: { dateTime?: string; date?: string; timeZone?: string };
+}
+
+export interface BusyTimesOptions {
+	allEventsBusyCalendarIds?: string[];
+	timezone?: string;
 }
 
 export interface CalendarListEntry {
@@ -83,6 +95,111 @@ export async function listCalendars(accessToken: string): Promise<CalendarListEn
 	return calendars;
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function nextCalendarDate(dateStr: string): string {
+	const [y, m, d] = dateStr.split('-').map(Number);
+	const next = new Date(Date.UTC(y, m - 1, d + 1));
+	return `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}-${String(next.getUTCDate()).padStart(2, '0')}`;
+}
+
+function createDateInTimezoneSafe(dateStr: string, timeStr: string, timezone: string): Date {
+	try {
+		return createDateInTimezone(dateStr, timeStr, timezone);
+	} catch {
+		return createDateInTimezone(dateStr, timeStr, 'UTC');
+	}
+}
+
+/**
+ * Convert a Google Calendar event (timed or all-day, including Free/transparent) to a BusySlot.
+ */
+export function googleEventToBusySlot(
+	event: GoogleCalendarEventItem,
+	timezone: string = 'UTC'
+): BusySlot | null {
+	if (event.status === 'cancelled') return null;
+
+	if (event.start?.dateTime && event.end?.dateTime) {
+		const start = new Date(event.start.dateTime);
+		const end = new Date(event.end.dateTime);
+		if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+			return null;
+		}
+		return { start: start.toISOString(), end: end.toISOString() };
+	}
+
+	if (event.start?.date && ISO_DATE_RE.test(event.start.date)) {
+		const startDateStr = event.start.date;
+		const endDateStr =
+			event.end?.date && ISO_DATE_RE.test(event.end.date) && event.end.date > startDateStr
+				? event.end.date
+				: nextCalendarDate(startDateStr);
+		const start = createDateInTimezoneSafe(startDateStr, '00:00', timezone);
+		const end = createDateInTimezoneSafe(endDateStr, '00:00', timezone);
+		if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) {
+			return null;
+		}
+		return { start: start.toISOString(), end: end.toISOString() };
+	}
+
+	return null;
+}
+
+async function getCalendarEventBusySlots(
+	accessToken: string,
+	calendarId: string,
+	startDate: Date,
+	endDate: Date,
+	timezone: string
+): Promise<BusySlot[]> {
+	const slots: BusySlot[] = [];
+	let pageToken: string | undefined;
+
+	for (let page = 0; page < 20; page++) {
+		const url = new URL(
+			`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`
+		);
+		url.searchParams.set('timeMin', startDate.toISOString());
+		url.searchParams.set('timeMax', endDate.toISOString());
+		url.searchParams.set('singleEvents', 'true');
+		url.searchParams.set('orderBy', 'startTime');
+		url.searchParams.set('maxResults', '2500');
+		url.searchParams.set('fields', 'items(status,start,end),nextPageToken');
+		if (pageToken) {
+			url.searchParams.set('pageToken', pageToken);
+		}
+
+		const response = await fetch(url.toString(), {
+			headers: {
+				Authorization: `Bearer ${accessToken}`
+			}
+		});
+
+		if (!response.ok) {
+			const errorText = await response.text();
+			throw new Error(
+				`Failed to fetch events for calendar ${calendarId} (HTTP ${response.status}): ${errorText.slice(0, 300)}`
+			);
+		}
+
+		const data = (await response.json()) as {
+			items?: GoogleCalendarEventItem[];
+			nextPageToken?: string;
+		};
+
+		for (const item of data.items ?? []) {
+			const slot = googleEventToBusySlot(item, timezone);
+			if (slot) slots.push(slot);
+		}
+
+		if (!data.nextPageToken) break;
+		pageToken = data.nextPageToken;
+	}
+
+	return slots;
+}
+
 /**
  * Get user's busy times from Google Calendar
  * Queries all accessible calendars by default for complete availability
@@ -91,7 +208,8 @@ export async function getBusyTimes(
 	accessToken: string,
 	startDate: Date,
 	endDate: Date,
-	calendarIds?: string[]
+	calendarIds?: string[],
+	options?: BusyTimesOptions
 ): Promise<BusySlot[]> {
 	// If no calendar IDs provided, fetch all calendars
 	let idsToQuery = calendarIds;
@@ -100,36 +218,68 @@ export async function getBusyTimes(
 		idsToQuery = calendars.map(c => c.id);
 	}
 
-	// FreeBusy API can query multiple calendars at once
-	const response = await fetch('https://www.googleapis.com/calendar/v3/freeBusy', {
-		method: 'POST',
-		headers: {
-			Authorization: `Bearer ${accessToken}`,
-			'Content-Type': 'application/json'
-		},
-		body: JSON.stringify({
-			timeMin: startDate.toISOString(),
-			timeMax: endDate.toISOString(),
-			items: idsToQuery.map(id => ({ id }))
-		})
-	});
+	const allEventsSet = new Set(options?.allEventsBusyCalendarIds ?? []);
+	const timezone = options?.timezone || 'UTC';
+	const allEventsIds = idsToQuery.filter((id) => allEventsSet.has(id));
+	const freeBusyIds = idsToQuery.filter((id) => !allEventsSet.has(id));
 
-	if (!response.ok) {
-		const error = await response.text();
-		throw new Error(`Failed to fetch busy times: ${error}`);
-	}
+	const fetchFreeBusy = async (): Promise<BusySlot[]> => {
+		if (freeBusyIds.length === 0) return [];
+		// FreeBusy API can query multiple calendars at once
+		const response = await fetch('https://www.googleapis.com/calendar/v3/freeBusy', {
+			method: 'POST',
+			headers: {
+				Authorization: `Bearer ${accessToken}`,
+				'Content-Type': 'application/json'
+			},
+			body: JSON.stringify({
+				timeMin: startDate.toISOString(),
+				timeMax: endDate.toISOString(),
+				items: freeBusyIds.map(id => ({ id }))
+			})
+		});
 
-	const data: FreeBusyResponse = await response.json();
+		if (!response.ok) {
+			const error = await response.text();
+			throw new Error(`Failed to fetch busy times: ${error}`);
+		}
 
-	// Aggregate busy times from all calendars
-	const allBusy: BusySlot[] = [];
-	for (const calendarId of idsToQuery) {
-		const busy = data.calendars[calendarId]?.busy || [];
-		allBusy.push(...busy);
-	}
+		const data: FreeBusyResponse = await response.json();
+
+		// Aggregate busy times from freeBusy calendars
+		const slots: BusySlot[] = [];
+		for (const calendarId of freeBusyIds) {
+			const busy = data.calendars[calendarId]?.busy || [];
+			slots.push(...busy);
+		}
+		return slots;
+	};
+
+	const fetchAllEvents = async (): Promise<BusySlot[]> => {
+		if (allEventsIds.length === 0) return [];
+		const perCalendar = await Promise.all(
+			allEventsIds.map(async (calendarId) => {
+				try {
+					return await getCalendarEventBusySlots(accessToken, calendarId, startDate, endDate, timezone);
+				} catch (err) {
+					console.error(
+						JSON.stringify({
+							event: 'google_calendar_events_fetch_failed',
+							calendarId,
+							message: err instanceof Error ? err.message : String(err)
+						})
+					);
+					return [];
+				}
+			})
+		);
+		return perCalendar.flat();
+	};
+
+	const [freeBusySlots, allEventsSlots] = await Promise.all([fetchFreeBusy(), fetchAllEvents()]);
 
 	// Sort and merge overlapping busy slots
-	return mergeBusySlots(allBusy);
+	return mergeBusySlots([...freeBusySlots, ...allEventsSlots]);
 }
 
 /**

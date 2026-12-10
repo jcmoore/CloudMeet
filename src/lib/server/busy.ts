@@ -22,6 +22,7 @@ export interface BusyEnv {
 export interface UserCalendarSettings {
 	defaultAvailabilityCalendars?: string;
 	selectedGoogleCalendars?: string[];
+	googleAllEventsBusyCalendars?: string[];
 }
 
 export function parseUserSettings<T extends object = UserCalendarSettings & Record<string, unknown>>(
@@ -48,7 +49,8 @@ export async function loadBusyTimes(
 	eventAvailabilityCalendars: string | null,
 	from: Date,
 	to: Date,
-	eventGoogleCalendarIds?: string | null
+	eventGoogleCalendarIds?: string | null,
+	timezone: string = 'UTC'
 ): Promise<TimeSlot[]> {
 	const calendars = eventAvailabilityCalendars || settings.defaultAvailabilityCalendars || 'both';
 	const busy: TimeSlot[] = [];
@@ -60,7 +62,12 @@ export async function loadBusyTimes(
 			// Use selected calendars if configured, otherwise query all
 			// The event type's own selection wins over the global one
 			const googleIds = parseGoogleCalendarIds(eventGoogleCalendarIds) ?? settings.selectedGoogleCalendars;
-			busy.push(...(await getBusyTimes(accessToken, from, to, googleIds)));
+			busy.push(
+				...(await getBusyTimes(accessToken, from, to, googleIds, {
+					allEventsBusyCalendarIds: settings.googleAllEventsBusyCalendars,
+					timezone
+				}))
+			);
 		} catch (err) {
 			console.error('Error fetching Google Calendar busy times:', err);
 		}

@@ -45,8 +45,9 @@ export const PUT: RequestHandler = async (event) => {
 			defaultInviteCalendar?: 'google' | 'outlook';
 			// Selected calendars for availability checking
 			selectedGoogleCalendars?: string[];
+			googleAllEventsBusyCalendars?: string[];
 		};
-		const { name, profileImage, brandColor, contactEmail, timeFormat, defaultAvailabilityCalendars, defaultInviteCalendar, selectedGoogleCalendars } = body;
+		const { name, profileImage, brandColor, contactEmail, timeFormat, defaultAvailabilityCalendars, defaultInviteCalendar, selectedGoogleCalendars, googleAllEventsBusyCalendars } = body;
 
 		// Get existing settings
 		const existingUser = await db.queryOne<{ settings: Record<string, unknown> | string | null }>(
@@ -56,8 +57,19 @@ export const PUT: RequestHandler = async (event) => {
 
 		const existingSettings = parseUserSettings<Record<string, unknown>>(existingUser?.settings);
 
+		const isValidCalendarIdList = (ids: unknown): ids is string[] =>
+			Array.isArray(ids) &&
+			ids.length <= 50 &&
+			ids.every((id) => typeof id === 'string' && id.trim().length > 0 && id.length <= 254);
+
 		// If this is a calendar settings update (no name provided)
-		if (name === undefined && (defaultAvailabilityCalendars !== undefined || defaultInviteCalendar !== undefined || selectedGoogleCalendars !== undefined)) {
+		if (
+			name === undefined &&
+			(defaultAvailabilityCalendars !== undefined ||
+				defaultInviteCalendar !== undefined ||
+				selectedGoogleCalendars !== undefined ||
+				googleAllEventsBusyCalendars !== undefined)
+		) {
 			if (
 				defaultAvailabilityCalendars !== undefined &&
 				!['google', 'outlook', 'both'].includes(defaultAvailabilityCalendars)
@@ -70,16 +82,14 @@ export const PUT: RequestHandler = async (event) => {
 			) {
 				throw error(400, 'Invalid invite calendar setting');
 			}
-			if (selectedGoogleCalendars !== undefined) {
-				if (
-					!Array.isArray(selectedGoogleCalendars) ||
-					selectedGoogleCalendars.length > 50 ||
-					!selectedGoogleCalendars.every(
-						(id) => typeof id === 'string' && id.trim().length > 0 && id.length <= 254
-					)
-				) {
-					throw error(400, 'Invalid selected calendars');
-				}
+			if (selectedGoogleCalendars !== undefined && !isValidCalendarIdList(selectedGoogleCalendars)) {
+				throw error(400, 'Invalid selected calendars');
+			}
+			if (
+				googleAllEventsBusyCalendars !== undefined &&
+				!isValidCalendarIdList(googleAllEventsBusyCalendars)
+			) {
+				throw error(400, 'Invalid all-events busy calendars');
 			}
 
 			// Update only calendar settings
@@ -87,13 +97,28 @@ export const PUT: RequestHandler = async (event) => {
 				...existingSettings,
 				defaultAvailabilityCalendars: defaultAvailabilityCalendars ?? existingSettings.defaultAvailabilityCalendars ?? 'both',
 				defaultInviteCalendar: defaultInviteCalendar ?? existingSettings.defaultInviteCalendar ?? 'google',
-				...(selectedGoogleCalendars !== undefined && { selectedGoogleCalendars })
+				...(selectedGoogleCalendars !== undefined && { selectedGoogleCalendars }),
+				...(googleAllEventsBusyCalendars !== undefined && { googleAllEventsBusyCalendars })
 			};
 
 			await db.execute(`UPDATE users SET settings = ${jsonPlaceholder} WHERE id = ?`, [
 				JSON.stringify(newSettings),
 				userId
 			]);
+
+			try {
+				let cursor: string | undefined;
+				for (let page = 0; page < 10; page++) {
+					const listed = await env.KV.list({ prefix: 'availability:', cursor });
+					if (listed.keys.length > 0) {
+						await Promise.all(listed.keys.map((k) => env.KV.delete(k.name)));
+					}
+					if (listed.list_complete) break;
+					cursor = listed.cursor;
+				}
+			} catch (cacheErr) {
+				console.warn('Failed to clear availability cache after calendar settings update:', cacheErr);
+			}
 
 			return json({ success: true });
 		}

@@ -114,7 +114,8 @@ export const GET: RequestHandler = async ({ url, request, platform }) => {
 			eventType.availability_calendars,
 			rangeStart,
 			rangeEnd,
-			eventType.google_calendar_ids
+			eventType.google_calendar_ids,
+			userTimezone
 		);
 
 		// Check each day in the month

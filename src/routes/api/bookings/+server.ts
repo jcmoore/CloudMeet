@@ -140,7 +140,12 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 			throw error(404, 'Event type not found or inactive');
 		}
 
-		const userSettings = parseUserSettings<{ defaultInviteCalendar?: string; defaultAvailabilityCalendars?: string; selectedGoogleCalendars?: string[] }>(user.settings);
+		const userSettings = parseUserSettings<{
+			defaultInviteCalendar?: string;
+			defaultAvailabilityCalendars?: string;
+			selectedGoogleCalendars?: string[];
+			googleAllEventsBusyCalendars?: string[];
+		}>(user.settings);
 
 		// Get calendar settings: use event type override if set, otherwise use global settings
 		// Fall back to Google if Outlook was selected but is no longer connected
@@ -179,7 +184,8 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 			eventType.availability_calendars,
 			new Date(startDateTime.getTime() - 24 * 60 * 60 * 1000),
 			new Date(startDateTime.getTime() + 48 * 60 * 60 * 1000),
-			eventType.google_calendar_ids
+			eventType.google_calendar_ids,
+			hostTimezone
 		);
 		const offered = generateSlots({
 			dateStr: hostDate,

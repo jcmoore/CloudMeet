@@ -14,6 +14,7 @@
 			defaultAvailabilityCalendars?: 'google' | 'outlook' | 'both';
 			defaultInviteCalendar?: 'google' | 'outlook';
 			selectedGoogleCalendars?: string[];
+			googleAllEventsBusyCalendars?: string[];
 		} | null;
 		outlookConfigured: boolean;
 	}
@@ -21,10 +22,13 @@
 	let { user, outlookConfigured }: Props = $props();
 
 	let error = $state('');
+	let saved = $state(false);
 	let saving = $state(false);
 	let loadingCalendars = $state(false);
 	let googleCalendars = $state<GoogleCalendar[]>([]);
 	let selectedCalendarIds = $state<Set<string>>(new Set(user?.selectedGoogleCalendars || []));
+	let allEventsBusyIds = $state<Set<string>>(new Set(user?.googleAllEventsBusyCalendars || []));
+	let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
 	// Calendar settings with smart defaults
 	const hasGoogle = user?.googleConnected ?? false;
@@ -48,10 +52,13 @@
 	let inviteCalendar = $state(getDefaultInvite());
 
 	// Load Google calendars on mount
-	onMount(async () => {
+	onMount(() => {
 		if (hasGoogle) {
-			await loadGoogleCalendars();
+			void loadGoogleCalendars();
 		}
+		return () => {
+			if (saveTimer) clearTimeout(saveTimer);
+		};
 	});
 
 	async function loadGoogleCalendars() {
@@ -74,6 +81,7 @@
 	}
 
 	function toggleCalendar(calendarId: string) {
+		saved = false;
 		const newSet = new Set(selectedCalendarIds);
 		if (newSet.has(calendarId)) {
 			newSet.delete(calendarId);
@@ -83,9 +91,22 @@
 		selectedCalendarIds = newSet;
 	}
 
+	function toggleAllEventsBusy(calendarId: string) {
+		saved = false;
+		const newSet = new Set(allEventsBusyIds);
+		if (newSet.has(calendarId)) {
+			newSet.delete(calendarId);
+		} else {
+			newSet.add(calendarId);
+		}
+		allEventsBusyIds = newSet;
+	}
+
 	async function saveCalendarSettings() {
 		saving = true;
 		error = '';
+		saved = false;
+		if (saveTimer) clearTimeout(saveTimer);
 		try {
 			const response = await fetch('/api/profile', {
 				method: 'PUT',
@@ -93,10 +114,17 @@
 				body: JSON.stringify({
 					defaultAvailabilityCalendars: availabilityCalendars,
 					defaultInviteCalendar: inviteCalendar,
-					selectedGoogleCalendars: Array.from(selectedCalendarIds)
+					selectedGoogleCalendars: Array.from(selectedCalendarIds),
+					googleAllEventsBusyCalendars: Array.from(allEventsBusyIds).filter((id) =>
+						selectedCalendarIds.has(id)
+					)
 				})
 			});
 			if (!response.ok) throw new Error('Failed to save');
+			saved = true;
+			saveTimer = setTimeout(() => {
+				saved = false;
+			}, 3000);
 		} catch (err) {
 			error = 'Failed to save calendar settings';
 		} finally {
@@ -128,6 +156,12 @@
 	{#if error}
 		<div class="mb-4 p-3 bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-300 text-sm">
 			{error}
+		</div>
+	{/if}
+
+	{#if saved}
+		<div class="mb-4 p-3 bg-green-50 dark:bg-green-950/60 border border-green-200 dark:border-green-800 rounded-lg text-green-700 dark:text-green-300 text-sm">
+			✓ Calendar settings saved! Availability cache refreshed.
 		</div>
 	{/if}
 
@@ -251,26 +285,45 @@
 						{:else if googleCalendars.length === 0}
 							<p class="text-sm text-gray-500 dark:text-gray-400">No calendars found</p>
 						{:else}
-							<div class="space-y-2 max-h-48 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg p-3 scrollbar-thin">
+							<div class="space-y-2 max-h-64 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg p-3 scrollbar-thin">
 								{#each googleCalendars as calendar}
-									<label class="flex items-center gap-2 cursor-pointer">
-										<input
-											type="checkbox"
-											checked={selectedCalendarIds.has(calendar.id)}
-											onchange={() => toggleCalendar(calendar.id)}
-											class="w-4 h-4 text-blue-600 border-gray-300 dark:border-gray-600 dark:bg-gray-800 rounded focus:ring-blue-500"
-										/>
-										<span class="text-sm text-gray-700 dark:text-gray-300">
-											{calendar.summary}
-											{#if calendar.primary}
-												<span class="text-xs text-gray-500 dark:text-gray-400">(Primary)</span>
-											{/if}
-										</span>
-									</label>
+									<div class="flex flex-wrap items-center justify-between gap-2 py-0.5">
+										<label class="flex items-center gap-2 cursor-pointer min-w-0">
+											<input
+												type="checkbox"
+												checked={selectedCalendarIds.has(calendar.id)}
+												onchange={() => toggleCalendar(calendar.id)}
+												class="w-4 h-4 text-blue-600 border-gray-300 dark:border-gray-600 dark:bg-gray-800 rounded focus:ring-blue-500"
+											/>
+											<span class="text-sm text-gray-700 dark:text-gray-300 truncate">
+												{calendar.summary}
+												{#if calendar.primary}
+													<span class="text-xs text-gray-500 dark:text-gray-400">(Primary)</span>
+												{/if}
+											</span>
+										</label>
+										{#if selectedCalendarIds.has(calendar.id)}
+											<label
+												class="flex items-center gap-1.5 cursor-pointer text-xs text-gray-600 dark:text-gray-400"
+												title="Treat every event on this calendar—even Free or all-day events such as US Holidays—as unavailable."
+											>
+												<input
+													type="checkbox"
+													checked={allEventsBusyIds.has(calendar.id)}
+													onchange={() => toggleAllEventsBusy(calendar.id)}
+													class="w-3.5 h-3.5 text-amber-600 border-gray-300 dark:border-gray-600 dark:bg-gray-800 rounded focus:ring-amber-500"
+												/>
+												<span>Block all events (incl. Free)</span>
+											</label>
+										{/if}
+									</div>
 								{/each}
 							</div>
 							<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
 								Selected: {selectedCalendarIds.size} of {googleCalendars.length}
+							</p>
+							<p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+								Tip: Enable "Block all events (incl. Free)" for read-only calendars like US Holidays where Google marks events as Free. In Google Calendar, set that calendar's content to "Public holidays only" to avoid blocking minor observances.
 							</p>
 						{/if}
 					</div>
