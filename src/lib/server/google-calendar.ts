@@ -4,6 +4,7 @@
  */
 
 import { decryptToken, encryptToken, isEncryptedToken } from './crypto';
+import type { Database } from './db';
 
 export interface TokenCacheOptions {
 	encryptionKey?: string;
@@ -262,7 +263,7 @@ export async function cancelCalendarEvent(
  * Get valid access token (checks encrypted KV cache, decrypts/migrates DB refresh token, persists rotations)
  */
 export async function getValidAccessToken(
-	db: D1Database,
+	db: Database,
 	userId: string,
 	clientId: string,
 	clientSecret: string,
@@ -281,12 +282,10 @@ export async function getValidAccessToken(
 	}
 
 	// Get user's tokens from database
-	const user = await db
-		.prepare('SELECT google_refresh_token FROM users WHERE id = ?')
-		.bind(userId)
-		.first<{
-			google_refresh_token: string | null;
-		}>();
+	const user = await db.queryOne<{ google_refresh_token: string | null }>(
+		'SELECT google_refresh_token FROM users WHERE id = ?',
+		[userId]
+	);
 
 	if (!user?.google_refresh_token) {
 		throw new Error('User not connected to Google Calendar');
@@ -300,10 +299,10 @@ export async function getValidAccessToken(
 	if (opts?.encryptionKey && !isEncryptedToken(user.google_refresh_token)) {
 		try {
 			const encrypted = await encryptToken(refreshToken, opts.encryptionKey);
-			await db
-				.prepare('UPDATE users SET google_refresh_token = ? WHERE id = ?')
-				.bind(encrypted, userId)
-				.run();
+			await db.execute('UPDATE users SET google_refresh_token = ? WHERE id = ?', [
+				encrypted,
+				userId
+			]);
 		} catch (err) {
 			console.error('Failed to migrate Google refresh token encryption:', err);
 		}
@@ -316,10 +315,10 @@ export async function getValidAccessToken(
 		const storedRotated = opts?.encryptionKey
 			? await encryptToken(tokens.refresh_token, opts.encryptionKey)
 			: tokens.refresh_token;
-		await db
-			.prepare('UPDATE users SET google_refresh_token = ? WHERE id = ?')
-			.bind(storedRotated, userId)
-			.run();
+		await db.execute('UPDATE users SET google_refresh_token = ? WHERE id = ?', [
+			storedRotated,
+			userId
+		]);
 	}
 
 	if (opts?.kv && opts?.encryptionKey) {

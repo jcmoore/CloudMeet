@@ -13,6 +13,8 @@ import {
 	validateLength,
 	validateRasterImageBytes
 } from '$lib/server/validation';
+import { getDb } from '$lib/server/db';
+import { parseUserSettings } from '$lib/server/busy';
 
 export const PUT: RequestHandler = async (event) => {
 	const userId = await getCurrentUser(event);
@@ -25,7 +27,11 @@ export const PUT: RequestHandler = async (event) => {
 		throw error(500, 'Platform env not available');
 	}
 
-	const db = env.DB;
+	const db = getDb(env);
+	if (!db) {
+		throw error(500, 'Database not available');
+	}
+	const jsonPlaceholder = db.dialect === 'postgres' ? '?::jsonb' : '?';
 
 	try {
 		const body = await event.request.json() as {
@@ -43,17 +49,12 @@ export const PUT: RequestHandler = async (event) => {
 		const { name, profileImage, brandColor, contactEmail, timeFormat, defaultAvailabilityCalendars, defaultInviteCalendar, selectedGoogleCalendars } = body;
 
 		// Get existing settings
-		const existingUser = await db
-			.prepare('SELECT settings FROM users WHERE id = ?')
-			.bind(userId)
-			.first<{ settings: string | null }>();
+		const existingUser = await db.queryOne<{ settings: Record<string, unknown> | string | null }>(
+			'SELECT settings FROM users WHERE id = ?',
+			[userId]
+		);
 
-		let existingSettings: Record<string, unknown> = {};
-		try {
-			existingSettings = existingUser?.settings ? JSON.parse(existingUser.settings) : {};
-		} catch {
-			existingSettings = {};
-		}
+		const existingSettings = parseUserSettings<Record<string, unknown>>(existingUser?.settings);
 
 		// If this is a calendar settings update (no name provided)
 		if (name === undefined && (defaultAvailabilityCalendars !== undefined || defaultInviteCalendar !== undefined || selectedGoogleCalendars !== undefined)) {
@@ -89,10 +90,10 @@ export const PUT: RequestHandler = async (event) => {
 				...(selectedGoogleCalendars !== undefined && { selectedGoogleCalendars })
 			};
 
-			await db
-				.prepare('UPDATE users SET settings = ? WHERE id = ?')
-				.bind(JSON.stringify(newSettings), userId)
-				.run();
+			await db.execute(`UPDATE users SET settings = ${jsonPlaceholder} WHERE id = ?`, [
+				JSON.stringify(newSettings),
+				userId
+			]);
 
 			return json({ success: true });
 		}
@@ -137,10 +138,10 @@ export const PUT: RequestHandler = async (event) => {
 		});
 
 		// Update user profile
-		await db
-			.prepare('UPDATE users SET name = ?, profile_image = ?, brand_color = ?, contact_email = ?, settings = ? WHERE id = ?')
-			.bind(name.trim(), validProfileImage, validBrandColor, validContactEmail, settings, userId)
-			.run();
+		await db.execute(
+			`UPDATE users SET name = ?, profile_image = ?, brand_color = ?, contact_email = ?, settings = ${jsonPlaceholder} WHERE id = ?`,
+			[name.trim(), validProfileImage, validBrandColor, validContactEmail, settings, userId]
+		);
 
 		return json({ success: true });
 	} catch (err: any) {
@@ -159,6 +160,11 @@ export const POST: RequestHandler = async (event) => {
 	const env = event.platform?.env;
 	if (!env) {
 		throw error(500, 'Platform env not available');
+	}
+
+	const db = getDb(env);
+	if (!db) {
+		throw error(500, 'Database not available');
 	}
 
 	try {
@@ -195,10 +201,7 @@ export const POST: RequestHandler = async (event) => {
 		const dataUrl = `data:${verifiedMime};base64,${base64}`;
 
 		// Update profile image
-		await env.DB
-			.prepare('UPDATE users SET profile_image = ? WHERE id = ?')
-			.bind(dataUrl, userId)
-			.run();
+		await db.execute('UPDATE users SET profile_image = ? WHERE id = ?', [dataUrl, userId]);
 
 		return json({ success: true, imageUrl: dataUrl });
 	} catch (err: any) {

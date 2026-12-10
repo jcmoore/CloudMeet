@@ -5,7 +5,8 @@ declare global {
 	namespace App {
 		interface Platform {
 			env: {
-				DB: D1Database;
+				DB?: D1Database;
+				DATABASE_URL?: string;
 				KV: KVNamespace;
 				GOOGLE_CLIENT_ID: string;
 				GOOGLE_CLIENT_SECRET: string;

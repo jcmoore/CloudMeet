@@ -27,6 +27,8 @@ interface AccessClaims {
 	name?: string;
 }
 
+import type { Database } from './db';
+
 const JWKS_TTL_MS = 10 * 60 * 1000;
 const FORCE_REFRESH_COOLDOWN_MS = 60 * 1000;
 let jwksCache: { domain: string; keys: Jwk[]; fetchedAt: number } | null = null;
@@ -137,18 +139,18 @@ export async function verifyAccessJwt(token: string, env: AccessEnv): Promise<{ 
  * Find the user for a verified Access identity, creating the row on first login.
  * Calendar tokens are added later by connecting a calendar in the dashboard.
  */
-export async function getOrCreateAccessUser(db: D1Database, identity: { email: string; name?: string }): Promise<string> {
-	const existing = await db
-		.prepare('SELECT id FROM users WHERE lower(email) = lower(?)')
-		.bind(identity.email)
-		.first<{ id: string }>();
+export async function getOrCreateAccessUser(db: Database, identity: { email: string; name?: string }): Promise<string> {
+	const existing = await db.queryOne<{ id: string }>(
+		'SELECT id FROM users WHERE lower(email) = lower(?)',
+		[identity.email]
+	);
 	if (existing) return existing.id;
 
 	const id = crypto.randomUUID();
 	const slug = identity.email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
-	await db
-		.prepare('INSERT INTO users (id, email, name, slug) VALUES (?, ?, ?, ?)')
-		.bind(id, identity.email, identity.name || identity.email.split('@')[0], slug)
-		.run();
+	await db.execute(
+		'INSERT INTO users (id, email, name, slug) VALUES (?, ?, ?, ?)',
+		[id, identity.email, identity.name || identity.email.split('@')[0], slug]
+	);
 	return id;
 }

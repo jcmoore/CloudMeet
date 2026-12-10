@@ -5,11 +5,12 @@
 
 import { json, error, type RequestEvent } from '@sveltejs/kit';
 import { getCurrentUser } from '$lib/server/auth';
+import { getDb } from '$lib/server/db';
 
 export interface EmailTemplate {
 	id: string;
 	template_type: string;
-	is_enabled: number;
+	is_enabled: boolean | number;
 	subject: string | null;
 	custom_message: string | null;
 }
@@ -59,24 +60,27 @@ export const GET = async (event: RequestEvent) => {
 		throw error(500, 'Platform env not available');
 	}
 
-	const db = env.DB;
+	const db = getDb(env);
+	if (!db) {
+		throw error(500, 'Database not available');
+	}
 
 	try {
 		// Get user's email templates
-		const templates = await db
-			.prepare('SELECT id, template_type, is_enabled, subject, custom_message FROM email_templates WHERE user_id = ?')
-			.bind(userId)
-			.all<EmailTemplate>();
+		const templates = await db.query<EmailTemplate>(
+			'SELECT id, template_type, is_enabled, subject, custom_message FROM email_templates WHERE user_id = ?',
+			[userId]
+		);
 
 		// Merge with defaults (templates that don't exist in DB yet)
-		const templateMap = new Map(templates.results.map(t => [t.template_type, t]));
+		const templateMap = new Map(templates.map(t => [t.template_type, t]));
 
 		const result = DEFAULT_TEMPLATES.map(def => {
 			const saved = templateMap.get(def.template_type);
 			return {
 				...def,
 				id: saved?.id || null,
-				is_enabled: saved ? saved.is_enabled === 1 : true,
+				is_enabled: saved ? Boolean(saved.is_enabled) : true,
 				subject: saved?.subject || def.default_subject,
 				custom_message: saved?.custom_message || null
 			};
@@ -100,7 +104,10 @@ export const PUT = async (event: RequestEvent) => {
 		throw error(500, 'Platform env not available');
 	}
 
-	const db = env.DB;
+	const db = getDb(env);
+	if (!db) {
+		throw error(500, 'Database not available');
+	}
 
 	try {
 		const body = await event.request.json() as {
@@ -118,15 +125,13 @@ export const PUT = async (event: RequestEvent) => {
 		}
 
 		// Upsert template
-		await db
-			.prepare(`
-				INSERT INTO email_templates (user_id, template_type, is_enabled, subject, custom_message, updated_at)
-				VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-				ON CONFLICT(user_id, template_type)
-				DO UPDATE SET is_enabled = excluded.is_enabled, subject = excluded.subject, custom_message = excluded.custom_message, updated_at = CURRENT_TIMESTAMP
-			`)
-			.bind(userId, template_type, is_enabled ? 1 : 0, subject || null, custom_message || null)
-			.run();
+		await db.execute(
+			`INSERT INTO email_templates (user_id, template_type, is_enabled, subject, custom_message, updated_at)
+			VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+			ON CONFLICT(user_id, template_type)
+			DO UPDATE SET is_enabled = excluded.is_enabled, subject = excluded.subject, custom_message = excluded.custom_message, updated_at = CURRENT_TIMESTAMP`,
+			[userId, template_type, Boolean(is_enabled), subject || null, custom_message || null]
+		);
 
 		return json({ success: true });
 	} catch (err: any) {

@@ -9,9 +9,11 @@ import { sendCancellationEmail, sendAdminCancellationNotification, getEmailTempl
 import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { checkRateLimit } from '$lib/server/rate-limit';
 import { MAX_LENGTHS, validateLength } from '$lib/server/validation';
+import { getDb } from '$lib/server/db';
+import { parseUserSettings } from '$lib/server/busy';
 
 export const load: PageServerLoad = async ({ params, platform }) => {
-	const db = platform?.env?.DB;
+	const db = getDb(platform?.env);
 	if (!db) {
 		throw error(500, 'Database not available');
 	}
@@ -19,26 +21,24 @@ export const load: PageServerLoad = async ({ params, platform }) => {
 	const bookingId = params.id;
 
 	// Get public booking details only (omit internal calendar IDs / private emails)
-	const booking = await db
-		.prepare(
-			`SELECT b.id, b.start_time, b.end_time, b.attendee_name,
-			b.status, e.name as event_name, e.slug as event_slug, u.name as host_name
-			FROM bookings b
-			JOIN event_types e ON b.event_type_id = e.id
-			JOIN users u ON b.user_id = u.id
-			WHERE b.id = ?`
-		)
-		.bind(bookingId)
-		.first<{
-			id: string;
-			start_time: string;
-			end_time: string;
-			attendee_name: string;
-			status: string;
-			event_name: string;
-			event_slug: string;
-			host_name: string;
-		}>();
+	const booking = await db.queryOne<{
+		id: string;
+		start_time: string;
+		end_time: string;
+		attendee_name: string;
+		status: string;
+		event_name: string;
+		event_slug: string;
+		host_name: string;
+	}>(
+		`SELECT b.id, b.start_time, b.end_time, b.attendee_name,
+		b.status, e.name as event_name, e.slug as event_slug, u.name as host_name
+		FROM bookings b
+		JOIN event_types e ON b.event_type_id = e.id
+		JOIN users u ON b.user_id = u.id
+		WHERE b.id = ?`,
+		[bookingId]
+	);
 
 	if (!booking) {
 		throw error(404, 'Booking not found');
@@ -59,8 +59,8 @@ export const load: PageServerLoad = async ({ params, platform }) => {
 
 export const actions: Actions = {
 	default: async ({ params, platform, request }) => {
-		const db = platform?.env?.DB;
 		const env = platform?.env;
+		const db = getDb(env);
 		if (!db || !env) {
 			return fail(500, { error: 'Database not available' });
 		}
@@ -86,20 +86,18 @@ export const actions: Actions = {
 
 		try {
 			// Get booking and user details
-			const booking = await db
-				.prepare(
-					`SELECT b.id, b.user_id, b.google_event_id, b.status, b.start_time
-					FROM bookings b
-					WHERE b.id = ?`
-				)
-				.bind(bookingId)
-				.first<{
-					id: string;
-					user_id: string;
-					google_event_id: string | null;
-					status: string;
-					start_time: string;
-				}>();
+			const booking = await db.queryOne<{
+				id: string;
+				user_id: string;
+				google_event_id: string | null;
+				status: string;
+				start_time: string;
+			}>(
+				`SELECT b.id, b.user_id, b.google_event_id, b.status, b.start_time
+				FROM bookings b
+				WHERE b.id = ?`,
+				[bookingId]
+			);
 
 			if (!booking) {
 				return fail(404, { error: 'Booking not found' });
@@ -131,58 +129,51 @@ export const actions: Actions = {
 			}
 
 			// Update booking status and cancel scheduled reminders
-			await db
-				.prepare('UPDATE bookings SET status = ?, canceled_at = CURRENT_TIMESTAMP, canceled_by = ?, cancellation_reason = ? WHERE id = ?')
-				.bind('canceled', 'attendee', reason, bookingId)
-				.run();
+			await db.execute(
+				'UPDATE bookings SET status = ?, canceled_at = CURRENT_TIMESTAMP, canceled_by = ?, cancellation_reason = ? WHERE id = ?',
+				['canceled', 'attendee', reason, bookingId]
+			);
 
 			// Cancel any scheduled reminder emails
-			await db
-				.prepare(`UPDATE scheduled_emails SET status = 'cancelled' WHERE booking_id = ? AND status = 'pending'`)
-				.bind(bookingId)
-				.run();
+			await db.execute(
+				`UPDATE scheduled_emails SET status = 'cancelled' WHERE booking_id = ? AND status = 'pending'`,
+				[bookingId]
+			);
 
 			// Send cancellation email if enabled
 			if (env.EMAILIT_API_KEY) {
 				try {
 					// Get full booking details for email
-					const fullBooking = await db
-						.prepare(
-							`SELECT b.id, b.start_time, b.end_time, b.attendee_name, b.attendee_email,
-							e.name as event_name, e.slug as event_slug, e.description as event_description,
-							u.id as user_id, u.name as host_name, u.email as host_email, u.contact_email, u.settings, u.brand_color
-							FROM bookings b
-							JOIN event_types e ON b.event_type_id = e.id
-							JOIN users u ON b.user_id = u.id
-							WHERE b.id = ?`
-						)
-						.bind(bookingId)
-						.first<{
-							id: string;
-							start_time: string;
-							end_time: string;
-							attendee_name: string;
-							attendee_email: string;
-							event_name: string;
-							event_slug: string;
-							event_description: string | null;
-							user_id: string;
-							host_name: string;
-							host_email: string;
-							contact_email: string | null;
-							settings: string | null;
-							brand_color: string | null;
-						}>();
+					const fullBooking = await db.queryOne<{
+						id: string;
+						start_time: string;
+						end_time: string;
+						attendee_name: string;
+						attendee_email: string;
+						event_name: string;
+						event_slug: string;
+						event_description: string | null;
+						user_id: string;
+						host_name: string;
+						host_email: string;
+						contact_email: string | null;
+						settings: Record<string, unknown> | string | null;
+						brand_color: string | null;
+					}>(
+						`SELECT b.id, b.start_time, b.end_time, b.attendee_name, b.attendee_email,
+						e.name as event_name, e.slug as event_slug, e.description as event_description,
+						u.id as user_id, u.name as host_name, u.email as host_email, u.contact_email, u.settings, u.brand_color
+						FROM bookings b
+						JOIN event_types e ON b.event_type_id = e.id
+						JOIN users u ON b.user_id = u.id
+						WHERE b.id = ?`,
+						[bookingId]
+					);
 
 					if (fullBooking) {
 						// Parse user settings for time format
-						let timeFormat: '12h' | '24h' = '12h';
-						try {
-							const settings = fullBooking.settings ? JSON.parse(fullBooking.settings) : {};
-							timeFormat = settings.timeFormat === '24h' ? '24h' : '12h';
-						} catch {
-							// Keep default
-						}
+						const settings = parseUserSettings<{ timeFormat?: string }>(fullBooking.settings);
+						const timeFormat: '12h' | '24h' = settings.timeFormat === '24h' ? '24h' : '12h';
 
 						const replyToEmail = fullBooking.contact_email || fullBooking.host_email;
 						const templates = await getEmailTemplates(db, fullBooking.user_id);

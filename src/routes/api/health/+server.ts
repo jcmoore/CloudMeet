@@ -6,6 +6,7 @@
 
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { getDb } from '$lib/server/db';
 
 export const GET: RequestHandler = async ({ platform }) => {
 	const env = platform?.env;
@@ -15,12 +16,18 @@ export const GET: RequestHandler = async ({ platform }) => {
 
 	const checks: Record<string, { ok: boolean }> = {};
 
-	try {
-		await env.DB.prepare('SELECT 1 FROM users LIMIT 1').first();
-		checks.database = { ok: true };
-	} catch (err) {
-		console.error('Health check database failure:', err);
+	const db = getDb(env);
+	if (!db) {
+		console.error('Health check database failure: missing database binding');
 		checks.database = { ok: false };
+	} else {
+		try {
+			await db.queryOne('SELECT 1 FROM users LIMIT 1');
+			checks.database = { ok: true };
+		} catch (err) {
+			console.error('Health check database failure:', err);
+			checks.database = { ok: false };
+		}
 	}
 
 	try {
@@ -35,11 +42,17 @@ export const GET: RequestHandler = async ({ platform }) => {
 		(name) => !(env as unknown as Record<string, string | undefined>)[name]
 	);
 	// A trailing newline in a secret breaks OAuth without any error
-	const malformed = ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'JWT_SECRET', 'APP_URL']
-		.filter((name) => {
-			const value = (env as unknown as Record<string, string | undefined>)[name];
-			return value && value !== value.trim();
-		});
+	const malformedCheckVars = [
+		...(env.DATABASE_URL ? ['DATABASE_URL'] : []),
+		'GOOGLE_CLIENT_ID',
+		'GOOGLE_CLIENT_SECRET',
+		'JWT_SECRET',
+		'APP_URL'
+	];
+	const malformed = malformedCheckVars.filter((name) => {
+		const value = (env as unknown as Record<string, string | undefined>)[name];
+		return value && value !== value.trim();
+	});
 	if (missing.length || malformed.length) {
 		console.error('Health check config issue:', { missingCount: missing.length, malformedCount: malformed.length });
 	}

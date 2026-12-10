@@ -10,7 +10,7 @@
 	let slug = $state(data.eventType.slug);
 	let duration = $state(data.eventType.duration);
 	let description = $state(data.eventType.description || '');
-	let isActive = $state(data.eventType.is_active === 1);
+	let isActive = $state(Boolean(data.eventType.is_active));
 	let coverImage = $state(data.eventType.cover_image || '');
 	let saving = $state(false);
 	let uploadingCover = $state(false);

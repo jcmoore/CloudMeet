@@ -6,6 +6,7 @@ import { redirect, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { exchangeCodeForTokens, getGoogleUserInfo, createSessionToken } from '$lib/server/auth';
 import { encryptToken, getTokenEncryptionKey, timingSafeEqual } from '$lib/server/crypto';
+import { getDb } from '$lib/server/db';
 
 export const GET: RequestHandler = async ({ url, platform, cookies }) => {
 	const env = platform?.env;
@@ -60,7 +61,10 @@ export const GET: RequestHandler = async ({ url, platform, cookies }) => {
 		}
 
 		// Check if user exists in database, or create them
-		const db = env.DB;
+		const db = getDb(env);
+		if (!db) {
+			throw error(500, 'Database not available');
+		}
 
 		const encKey = getTokenEncryptionKey(env);
 		const storedRefreshToken =
@@ -69,45 +73,44 @@ export const GET: RequestHandler = async ({ url, platform, cookies }) => {
 				: tokens.refresh_token || null;
 
 		// Check if user exists by email
-		let user = await db.prepare('SELECT id FROM users WHERE lower(email) = lower(?)').bind(userInfo.email).first<{ id: string }>();
+		let user = await db.queryOne<{ id: string }>(
+			'SELECT id FROM users WHERE lower(email) = lower(?)',
+			[userInfo.email]
+		);
 
 		if (!user) {
 			// Create the admin user
 			const userId = crypto.randomUUID();
 			const slug = userInfo.email.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
 
-			await db
-				.prepare(
-					`INSERT INTO users (id, email, name, slug, google_refresh_token, created_at)
-					VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`
-				)
-				.bind(
+			await db.execute(
+				`INSERT INTO users (id, email, name, slug, google_refresh_token, created_at)
+				VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+				[
 					userId,
 					userInfo.email,
 					userInfo.name,
 					slug,
 					storedRefreshToken
-				)
-				.run();
+				]
+			);
 
 			user = { id: userId };
 		} else {
 			// Update existing user's tokens
-			await db
-				.prepare(
-					`UPDATE users
-					SET google_refresh_token = COALESCE(?, google_refresh_token),
-						email = ?,
-						name = ?
-					WHERE id = ?`
-				)
-				.bind(
+			await db.execute(
+				`UPDATE users
+				SET google_refresh_token = COALESCE(?, google_refresh_token),
+					email = ?,
+					name = ?
+				WHERE id = ?`,
+				[
 					storedRefreshToken,
 					userInfo.email,
 					userInfo.name,
 					user.id
-				)
-				.run();
+				]
+			);
 		}
 
 		// Create session token (note: user.id is now a string UUID)

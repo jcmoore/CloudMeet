@@ -8,6 +8,7 @@ import type { RequestHandler } from './$types';
 import { getCurrentUser } from '$lib/server/auth';
 import { encryptToken, getTokenEncryptionKey } from '$lib/server/crypto';
 import { exchangeOutlookCode, getOutlookUserProfile } from '$lib/server/outlook-calendar';
+import { getDb } from '$lib/server/db';
 
 export const GET: RequestHandler = async (event) => {
 	const { url, platform } = event;
@@ -64,11 +65,14 @@ export const GET: RequestHandler = async (event) => {
 		const storedRefreshToken = encKey
 			? await encryptToken(tokens.refresh_token, encKey)
 			: tokens.refresh_token;
-		const db = env.DB;
-		await db
-			.prepare('UPDATE users SET outlook_refresh_token = ? WHERE id = ?')
-			.bind(storedRefreshToken, storedUserId)
-			.run();
+		const db = getDb(env);
+		if (!db) {
+			throw redirect(302, '/dashboard?error=server_error');
+		}
+		await db.execute('UPDATE users SET outlook_refresh_token = ? WHERE id = ?', [
+			storedRefreshToken,
+			storedUserId
+		]);
 
 		throw redirect(302, '/dashboard?success=outlook_connected');
 	} catch (err: unknown) {

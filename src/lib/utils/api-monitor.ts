@@ -1,11 +1,11 @@
 import type { KVCache } from '$lib/cache/kv-cache';
-import type { D1Database } from '@cloudflare/workers-types';
+import type { Database } from '$lib/server/db';
 import { CACHE_STRATEGIES } from '$lib/cache/types';
 
 export class APIMonitor {
 	constructor(
 		private kv: KVCache,
-		private db: D1Database,
+		private db: Database,
 		private limits = {
 			daily: {
 				kv_reads: 100000,
@@ -58,12 +58,13 @@ export class APIMonitor {
 
 	private async logToDatabase(type: string, date: string, count: number): Promise<void> {
 		try {
-			await this.db.prepare(`
-				INSERT INTO api_usage (date, endpoint, count)
+			await this.db.execute(
+				`INSERT INTO api_usage (date, endpoint, count)
 				VALUES (?, ?, ?)
-				ON CONFLICT(date, endpoint) 
-				DO UPDATE SET count = excluded.count
-			`).bind(date, type, count).run();
+				ON CONFLICT (date, endpoint)
+				DO UPDATE SET count = excluded.count`,
+				[date, type, count]
+			);
 		} catch (error) {
 			console.error('Failed to log API usage to database:', error);
 		}

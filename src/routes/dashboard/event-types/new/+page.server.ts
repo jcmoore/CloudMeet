@@ -6,6 +6,8 @@ import { redirect, fail } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { getCurrentUser } from '$lib/server/auth';
 import { parseEventOverrides, saveEventHours } from '$lib/server/event-overrides';
+import { getDb } from '$lib/server/db';
+import { parseUserSettings } from '$lib/server/busy';
 import {
 	isValidImageReference,
 	MAX_LENGTHS,
@@ -21,7 +23,7 @@ export const load: PageServerLoad = async (event) => {
 		throw redirect(302, '/auth/login');
 	}
 
-	const db = event.platform?.env?.DB;
+	const db = getDb(event.platform?.env);
 	if (!db) {
 		return {
 			googleConnected: false,
@@ -33,24 +35,23 @@ export const load: PageServerLoad = async (event) => {
 	}
 
 	// Get user info for calendar connection status and settings
-	const user = await db
-		.prepare('SELECT google_refresh_token, outlook_refresh_token, settings FROM users WHERE id = ?')
-		.bind(userId)
-		.first<{ google_refresh_token: string | null; outlook_refresh_token: string | null; settings: string | null }>();
+	const user = await db.queryOne<{
+		google_refresh_token: string | null;
+		outlook_refresh_token: string | null;
+		settings: Record<string, unknown> | string | null;
+	}>(
+		'SELECT google_refresh_token, outlook_refresh_token, settings FROM users WHERE id = ?',
+		[userId]
+	);
 
 	// Check if Microsoft OAuth is configured
 	const outlookConfigured = !!(event.platform?.env?.MICROSOFT_CLIENT_ID && event.platform?.env?.MICROSOFT_CLIENT_SECRET);
 
 	// Parse user settings for global calendar defaults
-	let userSettings: {
+	const userSettings = parseUserSettings<{
 		defaultAvailabilityCalendars?: 'google' | 'outlook' | 'both';
 		defaultInviteCalendar?: 'google' | 'outlook';
-	} = {};
-	try {
-		userSettings = user?.settings ? JSON.parse(user.settings) : {};
-	} catch {
-		userSettings = {};
-	}
+	}>(user?.settings);
 
 	return {
 		googleConnected: !!user?.google_refresh_token,
@@ -69,7 +70,7 @@ export const actions: Actions = {
 			throw redirect(302, '/auth/login');
 		}
 
-		const db = event.platform?.env?.DB;
+		const db = getDb(event.platform?.env);
 		if (!db) {
 			return fail(500, { error: 'Database not available' });
 		}
@@ -135,29 +136,28 @@ export const actions: Actions = {
 
 		try {
 			// Check if slug already exists for this user
-			const existing = await db
-				.prepare('SELECT id FROM event_types WHERE user_id = ? AND slug = ?')
-				.bind(userId, slugStr)
-				.first();
+			const existing = await db.queryOne(
+				'SELECT id FROM event_types WHERE user_id = ? AND slug = ?',
+				[userId, slugStr]
+			);
 
 			if (existing) {
 				return fail(400, { error: 'An event type with this slug already exists' });
 			}
 
 			// Insert new event type
-			await db
-				.prepare(
-					`INSERT INTO event_types (user_id, name, slug, duration_minutes, description, is_active, cover_image, availability_calendars, invite_calendar,
-						buffer_minutes, min_notice_minutes, max_advance_days, google_calendar_ids, created_at)
-					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`
-				)
-				.bind(
+			const created = await db.queryOne<{ id: string }>(
+				`INSERT INTO event_types (user_id, name, slug, duration_minutes, description, is_active, cover_image, availability_calendars, invite_calendar,
+					buffer_minutes, min_notice_minutes, max_advance_days, google_calendar_ids, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+				RETURNING id`,
+				[
 					userId,
 					name,
 					slugStr,
 					durationNum,
 					sanitizedDescription,
-					isActive ? 1 : 0,
+					Boolean(isActive),
 					coverImageStr,
 					availabilityStr,
 					inviteStr,
@@ -165,15 +165,11 @@ export const actions: Actions = {
 					overrides.minNoticeMinutes,
 					overrides.maxAdvanceDays,
 					overrides.googleCalendarIds ? JSON.stringify(overrides.googleCalendarIds) : null
-				)
-				.run();
+				]
+			);
 
-			if (overrides.hours) {
-				const created = await db
-					.prepare('SELECT id FROM event_types WHERE user_id = ? AND slug = ?')
-					.bind(userId, slugStr)
-					.first<{ id: string }>();
-				if (created) await saveEventHours(db, userId, created.id, overrides.hours);
+			if (overrides.hours && created) {
+				await saveEventHours(db, userId, created.id, overrides.hours);
 			}
 
 			throw redirect(302, '/dashboard');

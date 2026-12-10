@@ -4,6 +4,7 @@
  */
 
 import { decryptToken, encryptToken, isEncryptedToken } from './crypto';
+import type { Database } from './db';
 import type { TokenCacheOptions } from './google-calendar';
 
 export interface OutlookCalendarEvent {
@@ -263,7 +264,7 @@ export async function cancelOutlookCalendarEvent(
  * Get valid Outlook access token (checks encrypted KV cache, decrypts/migrates DB refresh token, persists rotations)
  */
 export async function getValidOutlookAccessToken(
-	db: D1Database,
+	db: Database,
 	userId: string,
 	clientId: string,
 	clientSecret: string,
@@ -282,12 +283,10 @@ export async function getValidOutlookAccessToken(
 	}
 
 	// Get user's Outlook refresh token from database
-	const user = await db
-		.prepare('SELECT outlook_refresh_token FROM users WHERE id = ?')
-		.bind(userId)
-		.first<{
-			outlook_refresh_token: string | null;
-		}>();
+	const user = await db.queryOne<{ outlook_refresh_token: string | null }>(
+		'SELECT outlook_refresh_token FROM users WHERE id = ?',
+		[userId]
+	);
 
 	if (!user?.outlook_refresh_token) {
 		throw new Error('User not connected to Outlook Calendar');
@@ -300,10 +299,10 @@ export async function getValidOutlookAccessToken(
 	if (opts?.encryptionKey && !isEncryptedToken(user.outlook_refresh_token)) {
 		try {
 			const encrypted = await encryptToken(refreshToken, opts.encryptionKey);
-			await db
-				.prepare('UPDATE users SET outlook_refresh_token = ? WHERE id = ?')
-				.bind(encrypted, userId)
-				.run();
+			await db.execute('UPDATE users SET outlook_refresh_token = ? WHERE id = ?', [
+				encrypted,
+				userId
+			]);
 		} catch (err) {
 			console.error('Failed to migrate Outlook refresh token encryption:', err);
 		}
@@ -321,10 +320,10 @@ export async function getValidOutlookAccessToken(
 		const storedRotated = opts?.encryptionKey
 			? await encryptToken(tokens.refresh_token, opts.encryptionKey)
 			: tokens.refresh_token;
-		await db
-			.prepare('UPDATE users SET outlook_refresh_token = ? WHERE id = ?')
-			.bind(storedRotated, userId)
-			.run();
+		await db.execute('UPDATE users SET outlook_refresh_token = ? WHERE id = ?', [
+			storedRotated,
+			userId
+		]);
 	}
 
 	if (opts?.kv && opts?.encryptionKey) {

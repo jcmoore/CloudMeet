@@ -7,6 +7,7 @@ import type { RequestHandler } from './$types';
 import { getCurrentUser } from '$lib/server/auth';
 import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { getValidAccessToken, listCalendars } from '$lib/server/google-calendar';
+import { getDb } from '$lib/server/db';
 
 export const GET: RequestHandler = async (event) => {
 	const userId = await getCurrentUser(event);
@@ -19,9 +20,14 @@ export const GET: RequestHandler = async (event) => {
 		throw error(500, 'Platform env not available');
 	}
 
+	const db = getDb(env);
+	if (!db) {
+		throw error(500, 'Database not available');
+	}
+
 	try {
 		const accessToken = await getValidAccessToken(
-			env.DB,
+			db,
 			userId,
 			env.GOOGLE_CLIENT_ID,
 			env.GOOGLE_CLIENT_SECRET,

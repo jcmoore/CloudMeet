@@ -59,6 +59,7 @@ Add these secrets (click "New repository secret" for each one):
 | `CLOUDFLARE_ACCOUNT_ID` | Yes | Your [Cloudflare Account ID](https://dash.cloudflare.com) (right sidebar) |
 | `ADMIN_EMAIL` | Yes | Your Google email (only this account can login) |
 | `JWT_SECRET` | Yes | Random string for session tokens ([generate one](https://generate-secret.vercel.app/32)) |
+| `DATABASE_URL` | No | Optional PostgreSQL / Neon connection string (if unset, CloudMeet uses Cloudflare D1 `DB`) |
 | `APP_URL` | Yes | Your app URL (e.g., `https://YOUR-PROJECT.pages.dev` or your custom domain) |
 | `GOOGLE_CLIENT_ID` | Yes | From step 2 (ends with `.apps.googleusercontent.com`) |
 | `GOOGLE_CLIENT_SECRET` | Yes | From step 2 |
@@ -200,8 +201,21 @@ When setting secrets from a shell, use `printf` and not `echo`: a trailing newli
 | `src/routes/api/bookings` | Creating, cancelling and rescheduling bookings |
 | `src/routes/dashboard` | Admin area: event types, availability, calendars, email templates |
 | `src/lib/server` | Auth, Google and Outlook calendar clients, email, slot generation |
-| `migrations/`, `schema.sql` | Database changes and full schema |
+| `migrations/`, `schema.sql` | Cloudflare D1 (SQLite) migrations and full schema |
+| `migrations/postgres/`, `schema.postgres.sql` | Optional PostgreSQL / Neon migrations and full schema |
 | `workers/cron-reminders` | Worker that sends reminder emails every 5 minutes |
+
+## Optional PostgreSQL (Neon) Backend
+
+By default, CloudMeet uses the Cloudflare D1 `DB` binding in `wrangler.toml`. If you prefer PostgreSQL (such as [Neon](https://neon.tech)), set `DATABASE_URL` in your environment / Worker secrets — CloudMeet will automatically use PostgreSQL when `DATABASE_URL` is configured:
+
+```bash
+# Apply PostgreSQL schema to DATABASE_URL
+npm run db:init:postgres
+
+# Or run incremental migrations on an existing PostgreSQL database
+npm run db:migrate:postgres
+```
 
 ## Dashboard Settings
 

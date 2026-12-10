@@ -10,6 +10,8 @@
     "preview": "vite preview",
     "db:init": "wrangler d1 execute cloudmeet --local --file=./schema.sql",
     "db:init:remote": "wrangler d1 execute cloudmeet --file=./schema.sql",
+    "db:init:postgres": "node scripts/db-init.js",
+    "db:migrate:postgres": "node scripts/db-init.js --migrations",
     "deploy": "npm run build && wrangler pages deploy .svelte-kit/cloudflare",
     "prebuild": "node scripts/prebuild.js"
   },
@@ -39,6 +41,7 @@
     "wrangler": "^4.106.0"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@tailwindcss/forms": "^0.5.10",
     "@tailwindcss/typography": "^0.5.19",
     "autoprefixer": "^10.4.21",

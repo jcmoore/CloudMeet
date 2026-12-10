@@ -9,6 +9,7 @@ import { createCalendarEvent, getValidAccessToken } from '$lib/server/google-cal
 import { createOutlookCalendarEvent, getValidOutlookAccessToken } from '$lib/server/outlook-calendar';
 import { sendBookingEmail, sendAdminNotificationEmail, getEmailTemplates, isEmailEnabled, type EmailTemplateType } from '$lib/server/email';
 import { loadBusyTimes, parseUserSettings } from '$lib/server/busy';
+import { getDb } from '$lib/server/db';
 import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { checkRateLimit } from '$lib/server/rate-limit';
 import { generateSlots, loadRulesByDay, resolveEventLimits } from '$lib/server/slots';
@@ -87,36 +88,45 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 			}
 		}
 
-		const db = env.DB;
+		const db = getDb(env);
+		if (!db) {
+			throw error(500, 'Database not available');
+		}
 
 		// Get the first (and only) user for single-user setup
-		const user = await db
-			.prepare('SELECT id, email, name, slug, contact_email, settings, brand_color, outlook_refresh_token, timezone FROM users LIMIT 1')
-			.first<{ id: string; email: string; name: string; slug: string; contact_email: string | null; settings: string | null; brand_color: string | null; outlook_refresh_token: string | null; timezone: string | null }>();
+		const user = await db.queryOne<{
+			id: string;
+			email: string;
+			name: string;
+			slug: string;
+			contact_email: string | null;
+			settings: Record<string, unknown> | string | null;
+			brand_color: string | null;
+			outlook_refresh_token: string | null;
+			timezone: string | null;
+		}>('SELECT id, email, name, slug, contact_email, settings, brand_color, outlook_refresh_token, timezone FROM users LIMIT 1');
 
 		if (!user) {
 			throw error(404, 'User not found');
 		}
 
-		const eventType = await db
-			.prepare(
-				`SELECT id, name, duration_minutes as duration, description, invite_calendar, availability_calendars, google_calendar_ids,
-					buffer_minutes, min_notice_minutes, max_advance_days
-				FROM event_types WHERE user_id = ? AND slug = ? AND is_active = 1`
-			)
-			.bind(user.id, eventSlug)
-			.first<{
-				id: string;
-				name: string;
-				duration: number;
-				description: string;
-				invite_calendar: string | null;
-				availability_calendars: string | null;
-				google_calendar_ids: string | null;
-				buffer_minutes: number | null;
-				min_notice_minutes: number | null;
-				max_advance_days: number | null;
-			}>();
+		const eventType = await db.queryOne<{
+			id: string;
+			name: string;
+			duration: number;
+			description: string;
+			invite_calendar: string | null;
+			availability_calendars: string | null;
+			google_calendar_ids: string | null;
+			buffer_minutes: number | null;
+			min_notice_minutes: number | null;
+			max_advance_days: number | null;
+		}>(
+			`SELECT id, name, duration_minutes as duration, description, invite_calendar, availability_calendars, google_calendar_ids,
+				buffer_minutes, min_notice_minutes, max_advance_days
+			FROM event_types WHERE user_id = ? AND slug = ? AND is_active = TRUE`,
+			[user.id, eventSlug]
+		);
 
 		if (!eventType) {
 			throw error(404, 'Event type not found or inactive');
@@ -253,15 +263,14 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		}
 
 		// Create booking in database
-		const result = await db
-			.prepare(
-				`INSERT INTO bookings (
-					user_id, event_type_id, start_time, end_time,
-					attendee_name, attendee_email, attendee_notes, status,
-					google_event_id, outlook_event_id, meeting_url, created_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, CURRENT_TIMESTAMP)`
-			)
-			.bind(
+		const insertedBooking = await db.queryOne<{ id: string }>(
+			`INSERT INTO bookings (
+				user_id, event_type_id, start_time, end_time,
+				attendee_name, attendee_email, attendee_notes, status,
+				google_event_id, outlook_event_id, meeting_url, created_at
+			) VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, CURRENT_TIMESTAMP)
+			RETURNING id`,
+			[
 				user.id,
 				eventType.id,
 				startIso,
@@ -272,8 +281,9 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 				googleEventId,
 				outlookEventId,
 				meetingUrl
-			)
-			.run();
+			]
+		);
+		const bookingId = insertedBooking?.id || '';
 
 		// Invalidate availability cache
 		await env.KV.delete(`availability:${eventSlug}:${hostDate}`);
@@ -283,23 +293,11 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		if (env.EMAILIT_API_KEY) {
 			try {
 				// Parse user settings for time format
-				let timeFormat: '12h' | '24h' = '12h';
-				try {
-					const settings = user.settings ? JSON.parse(user.settings) : {};
-					timeFormat = settings.timeFormat === '24h' ? '24h' : '12h';
-				} catch {
-					// Keep default
-				}
+				const parsedSettings = parseUserSettings<{ timeFormat?: string }>(user.settings);
+				const timeFormat: '12h' | '24h' = parsedSettings.timeFormat === '24h' ? '24h' : '12h';
 
 				// Use contact email for reply-to if available
 				const replyToEmail = user.contact_email || user.email;
-
-				// Get the booking ID (it's a UUID string, not integer)
-				const bookingResult = await db
-					.prepare('SELECT id FROM bookings WHERE google_event_id = ? OR outlook_event_id = ? OR (user_id = ? AND start_time = ? AND attendee_email = ?)')
-					.bind(googleEventId, outlookEventId, user.id, startIso, attendeeEmail)
-					.first<{ id: string }>();
-				const bookingId = bookingResult?.id || result.meta.last_row_id?.toString() || '';
 
 				// Get email templates to check if confirmation is enabled
 				const templates = await getEmailTemplates(db, user.id);
@@ -363,10 +361,10 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 						const scheduledFor = new Date(startDateTime.getTime() - reminderOffsets[reminderType]);
 						// Only schedule if the reminder time is in the future
 						if (scheduledFor > new Date()) {
-							await db
-								.prepare(`INSERT INTO scheduled_emails (booking_id, template_type, scheduled_for) VALUES (?, ?, ?)`)
-								.bind(bookingId, reminderType, scheduledFor.toISOString())
-								.run();
+							await db.execute(
+								`INSERT INTO scheduled_emails (booking_id, template_type, scheduled_for) VALUES (?, ?, ?)`,
+								[bookingId, reminderType, scheduledFor.toISOString()]
+							);
 						}
 					}
 				}
@@ -377,7 +375,7 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 
 		return json({
 			success: true,
-			bookingId: result.meta.last_row_id,
+			bookingId,
 			meetingUrl,
 			meetingType: inviteCalendar === 'outlook' ? 'teams' : 'google_meet'
 		});
