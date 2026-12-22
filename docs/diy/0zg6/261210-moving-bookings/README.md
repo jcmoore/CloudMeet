@@ -28,7 +28,8 @@ that the booking and its own calendar event do not block the new time.
 
 Replace the event on the *invite calendar*[~][invite-calendar] with one at
 the new time and keep the attendee's details. Cancel the booking's pending
-*scheduled emails*[~][scheduled-email] and queue new reminders as in
+*scheduled emails*[~][scheduled-email] before moving it, then queue new
+reminders as in
 *Schedule Reminders*[~][diy/0zg4/261210-emailing-attendees/0zg5/261210-scheduling-reminders].
 Clear cached availability for both *host dates*[~][host-date]. Send a
 `reschedule` email, not a cancellation, and notify the host.

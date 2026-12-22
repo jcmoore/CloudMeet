@@ -39,6 +39,6 @@ independent.
 6. *Send calendar invites*[~][diy/0zg3/261210-sending-calendar-invites] with Google Meet links.
    - *Connect Outlook*[~][diy/0zg4/261210-connecting-outlook] for busy time and Teams invites.
 7. *Email attendees*[~][diy/0zg4/261210-emailing-attendees] with confirmations and host notifications.
-   - *Schedule reminders*[~][diy/0zg4/261210-emailing-attendees/0zg5/261210-scheduling-reminders] from a cron Worker.
+   - *Schedule reminders*[~][diy/0zg4/261210-emailing-attendees/0zg5/261210-scheduling-reminders] from a cron Worker that lets the database sleep.
 8. *Move bookings*[~][diy/0zg6/261210-moving-bookings] by rescheduling or cancelling them.
    - *Propose new times*[~][diy/0zg6/261210-moving-bookings/0zg7/261210-proposing-new-times] from the host.
