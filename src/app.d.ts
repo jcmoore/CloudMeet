@@ -8,6 +8,8 @@ declare global {
 				DB?: D1Database;
 				DATABASE_URL?: string;
 				KV: KVNamespace;
+				/** Optional R2 bucket holding the reminder gate (see $lib/server/reminders) */
+				REMINDER_GATE?: R2Bucket;
 				GOOGLE_CLIENT_ID: string;
 				GOOGLE_CLIENT_SECRET: string;
 				MICROSOFT_CLIENT_ID?: string;

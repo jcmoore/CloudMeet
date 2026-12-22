@@ -33,6 +33,12 @@ region = "aws:us-east-2"
 binding = "KV"
 id = "f1e68c2f35aa45c5ae3e5b7600ad14d4"
 
+# Reminder gate: lets the reminder cron skip the database until a reminder is due,
+# so the Postgres compute can scale to zero. Optional: without it the cron queries every run.
+[[r2_buckets]]
+binding = "REMINDER_GATE"
+bucket_name = "cloudmeet-jcmoore-state"
+
 [vars]
 EMAIL_FROM = "noreply@meet.jcmoore.dev"
 
