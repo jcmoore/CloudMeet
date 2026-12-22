@@ -9,9 +9,12 @@ import { createCalendarEvent, cancelCalendarEvent, getValidAccessToken } from '$
 import {
 	sendAdminRescheduleNotification,
 	sendAdminCancellationNotification,
+	getEmailTemplates,
+	isEmailEnabled,
 	isEmailConfigured,
 	resolveEmailConfig
 } from '$lib/server/email';
+import { cancelPendingReminders, queueReminders } from '$lib/server/reminders';
 import { getTokenEncryptionKey } from '$lib/server/crypto';
 import { getDb } from '$lib/server/db';
 import { parseUserSettings } from '$lib/server/busy';
@@ -215,6 +218,9 @@ export const actions: Actions = {
 				console.error('Failed to create new calendar event:', err);
 			}
 
+			// Cancel reminders for the old time before the booking moves
+			await cancelPendingReminders(db, proposal.booking_id);
+
 			// Update the original booking with new times
 			await db.execute(
 				`UPDATE bookings
@@ -228,6 +234,22 @@ export const actions: Actions = {
 					proposal.booking_id
 				]
 			);
+
+			// Queue reminders for the new time, as for a new booking
+			if (isEmailConfigured(env)) {
+				try {
+					const templates = await getEmailTemplates(db, proposal.user_id);
+					await queueReminders(
+						db,
+						env.REMINDER_GATE,
+						proposal.booking_id,
+						new Date(proposal.proposed_start_time),
+						(type) => isEmailEnabled(templates, type)
+					);
+				} catch (reminderErr) {
+					console.error('Failed to queue reminders for accepted reschedule:', reminderErr);
+				}
+			}
 
 			const hostTimezone = isValidTimezone(proposal.host_timezone) ? proposal.host_timezone : 'UTC';
 			await invalidateAvailabilityCache(env.KV, proposal.event_slug, [
@@ -362,11 +384,12 @@ export const actions: Actions = {
 				}
 			}
 
-			// Update booking as cancelled
+			// Update booking as cancelled, along with its pending reminders
 			await db.execute(
 				`UPDATE bookings SET status = 'canceled', canceled_at = CURRENT_TIMESTAMP, canceled_by = 'attendee' WHERE id = ?`,
 				[proposal.booking_id]
 			);
+			await cancelPendingReminders(db, proposal.booking_id);
 
 			const hostTimezone = isValidTimezone(proposal.host_timezone) ? proposal.host_timezone : 'UTC';
 			await invalidateAvailabilityCache(env.KV, proposal.event_slug, [

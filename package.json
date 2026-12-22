@@ -13,7 +13,8 @@
     "db:init:postgres": "node scripts/db-init.js",
     "db:migrate:postgres": "node scripts/db-init.js --migrations",
     "deploy": "npm run build && wrangler deploy",
-    "prebuild": "node scripts/prebuild.js"
+    "prebuild": "node scripts/prebuild.js",
+    "test": "node --test \"tests/**/*.test.ts\""
   },
   "keywords": [
     "calendly",

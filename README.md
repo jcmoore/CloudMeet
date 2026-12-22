@@ -109,6 +109,8 @@ To add the secret:
 
 The cron worker is deployed automatically alongside the main app.
 
+**Letting the database sleep:** with an optional R2 bucket bound as `REMINDER_GATE`, the reminder endpoint keeps a small "reminder gate" object recording when the next reminder is due, and skips the database until then or until a booking change queues a new reminder. This matters for a scale-to-zero PostgreSQL host such as Neon, whose free tier suspends a compute after 5 minutes idle: a 5-minute cron that queries every run keeps it awake permanently. Create the bucket with `npx wrangler r2 bucket create <name>` and add an `[[r2_buckets]]` binding named `REMINDER_GATE` to `wrangler.toml`. Without it, the endpoint queries on every run as before.
+
 ## Outlook Calendar Integration (Optional)
 
 CloudMeet supports Microsoft Outlook Calendar in addition to Google Calendar. You can use Google alone, Outlook alone, or both together. When both are connected, availability is checked across both calendars.

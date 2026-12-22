@@ -4,6 +4,9 @@
  * or Cloudflare Workers Cron Triggers
  *
  * Security: Uses a secret token to prevent unauthorized calls
+ *
+ * The reminder gate (an R2 object) lets most runs return without touching the
+ * database, so a scale-to-zero Postgres compute can sleep between reminders.
  */
 
 import { json, error, type RequestEvent } from '@sveltejs/kit';
@@ -18,6 +21,7 @@ import { timingSafeSecretEqual } from '$lib/server/crypto';
 import { getDb } from '$lib/server/db';
 import { parseUserSettings } from '$lib/server/busy';
 import { isValidTimezone } from '$lib/server/validation';
+import { checkReminderGate, findNextReminderDue, recordReminderGateClean } from '$lib/server/reminders';
 
 export const GET = async ({ request, platform }: RequestEvent) => {
 	const env = platform?.env;
@@ -38,11 +42,16 @@ export const GET = async ({ request, platform }: RequestEvent) => {
 		throw error(401, 'Unauthorized');
 	}
 
+	const now = new Date();
+	const gate = await checkReminderGate(env.REMINDER_GATE, now);
+	if (!gate.query) {
+		return json({ success: true, timestamp: now.toISOString(), processed: 0, gate: gate.reason, nextDue: gate.nextDue });
+	}
+
 	const db = getDb(env);
 	if (!db) {
 		throw error(500, 'Database not available');
 	}
-	const now = new Date();
 
 	try {
 		// Get pending emails that are scheduled to be sent now or in the past
@@ -182,10 +191,18 @@ export const GET = async ({ request, platform }: RequestEvent) => {
 			}
 		}
 
+		// Store when the database next needs checking. Left dirty (and retried next run)
+		// if a writer marked the gate while this run was working.
+		const nextDue = await findNextReminderDue(db);
+		const gateWrite = await recordReminderGateClean(env.REMINDER_GATE, gate.etag, nextDue, now);
+
 		return json({
 			success: true,
 			timestamp: now.toISOString(),
-			...results
+			...results,
+			gate: gate.reason,
+			gateWrite,
+			nextDue
 		});
 	} catch (err: any) {
 		console.error('Cron send-reminders error:', err);

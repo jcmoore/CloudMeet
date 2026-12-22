@@ -13,9 +13,9 @@ import {
 	getEmailTemplates,
 	isEmailEnabled,
 	isEmailConfigured,
-	resolveEmailConfig,
-	type EmailTemplateType
+	resolveEmailConfig
 } from '$lib/server/email';
+import { queueReminders } from '$lib/server/reminders';
 import { loadBusyTimes, parseUserSettings } from '$lib/server/busy';
 import { getDb } from '$lib/server/db';
 import { getTokenEncryptionKey } from '$lib/server/crypto';
@@ -362,25 +362,10 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 					resolveEmailConfig(env, user.email)
 				);
 
-				// Schedule reminder emails
-				const reminderTypes: EmailTemplateType[] = ['reminder_24h', 'reminder_1h'];
-				const reminderOffsets: Record<string, number> = {
-					'reminder_24h': 24 * 60 * 60 * 1000, // 24 hours
-					'reminder_1h': 60 * 60 * 1000 // 1 hour
-				};
-
-				for (const reminderType of reminderTypes) {
-					if (isEmailEnabled(templates, reminderType)) {
-						const scheduledFor = new Date(startDateTime.getTime() - reminderOffsets[reminderType]);
-						// Only schedule if the reminder time is in the future
-						if (scheduledFor > new Date()) {
-							await db.execute(
-								`INSERT INTO scheduled_emails (booking_id, template_type, scheduled_for) VALUES (?, ?, ?)`,
-								[bookingId, reminderType, scheduledFor.toISOString()]
-							);
-						}
-					}
-				}
+				// Schedule reminder emails (marks the reminder gate dirty first)
+				await queueReminders(db, env.REMINDER_GATE, bookingId, startDateTime, (type) =>
+					isEmailEnabled(templates, type)
+				);
 			} catch (emailError) {
 				console.error('Failed to send confirmation email:', emailError);
 			}

@@ -20,6 +20,7 @@ import { checkRateLimit } from '$lib/server/rate-limit';
 import { generateSlots, loadRulesByDay, resolveEventLimits } from '$lib/server/slots';
 import { isValidTimezone } from '$lib/server/validation';
 import { getDb } from '$lib/server/db';
+import { cancelPendingReminders, queueReminders } from '$lib/server/reminders';
 
 export const POST: RequestHandler = async ({ request, platform }) => {
 	const env = platform?.env;
@@ -209,6 +210,10 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 			// Continue without calendar event if there's an error
 		}
 
+		// Cancel the old reminders before the booking moves, so none fire for the old time.
+		// New ones are queued below once the reschedule email is sent.
+		await cancelPendingReminders(db, bookingId);
+
 		// Update the booking with new times (keeping attendee info) and set status to confirmed
 		await db.execute(
 			`UPDATE bookings SET
@@ -230,12 +235,6 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 		// Mark any pending reschedule proposals for this booking as superseded
 		await db.execute(
 			`UPDATE reschedule_proposals SET status = 'counter_proposed', responded_at = CURRENT_TIMESTAMP WHERE booking_id = ? AND status = 'pending'`,
-			[bookingId]
-		);
-
-		// Cancel any old scheduled reminder emails and create new ones
-		await db.execute(
-			`UPDATE scheduled_emails SET status = 'cancelled' WHERE booking_id = ? AND status = 'pending'`,
 			[bookingId]
 		);
 
@@ -324,24 +323,10 @@ export const POST: RequestHandler = async ({ request, platform }) => {
 					console.error('Failed to send admin reschedule notification:', adminEmailErr);
 				}
 
-				// Schedule new reminder emails
-				const reminderTypes = ['reminder_24h', 'reminder_1h'] as const;
-				const reminderOffsets: Record<string, number> = {
-					'reminder_24h': 24 * 60 * 60 * 1000,
-					'reminder_1h': 60 * 60 * 1000
-				};
-
-				for (const reminderType of reminderTypes) {
-					if (isEmailEnabled(templates, reminderType)) {
-						const scheduledFor = new Date(newStartDateTime.getTime() - reminderOffsets[reminderType]);
-						if (scheduledFor > new Date()) {
-							await db.execute(
-								`INSERT INTO scheduled_emails (booking_id, template_type, scheduled_for) VALUES (?, ?, ?)`,
-								[bookingId, reminderType, scheduledFor.toISOString()]
-							);
-						}
-					}
-				}
+				// Schedule new reminder emails (marks the reminder gate dirty first)
+				await queueReminders(db, env.REMINDER_GATE, bookingId, newStartDateTime, (type) =>
+					isEmailEnabled(templates, type)
+				);
 			} catch (emailError) {
 				console.error('Failed to send reschedule email:', emailError);
 			}
